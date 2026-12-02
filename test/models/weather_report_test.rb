@@ -8,12 +8,12 @@ class WeatherReportTest < ActiveSupport::TestCase
     assert_equal [newer, older], WeatherReport.recent.to_a
   end
 
-  test "source url must be a ChatGPT shared conversation" do
+  test "source url must be an approved IMN table or ChatGPT share" do
   report = build_report("unsafe-url", 1.hour.ago)
   report.source_url = "javascript:alert(1)"
 
   assert_not report.valid?
-  assert_includes report.errors[:source_url], "must be a ChatGPT shared conversation"
+  assert_includes report.errors[:source_url], "must be an approved IMN table or a ChatGPT shared conversation"
 end
 
 test "source uid must be unique" do
