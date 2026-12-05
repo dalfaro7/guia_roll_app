@@ -1,4 +1,27 @@
 Rails.application.routes.draw do
+  namespace :reservas_arc, path: "reservasarc" do
+    resources :reservations, only: [:index, :show]
+  end
+
+  namespace :api do
+    namespace :reservas_arc, path: "reservasarc" do
+      namespace :v1 do
+        resources :reservations, only: [:index, :show, :create] do
+          get :history, on: :member
+          post :events, to: "operations#record_event"
+        end
+        get "protocol", to: "operations#protocol"
+        get "mappings", to: "operations#mappings"
+        get "processed_emails", to: "operations#check_email"
+        post "processed_emails", to: "operations#mark_email"
+        get "incidents", to: "operations#incidents"
+        post "incidents", to: "operations#record_incident"
+        patch "incidents/:id/resolve", to: "operations#resolve_incident"
+        post "audits", to: "operations#record_audit"
+        post "executions", to: "operations#record_execution"
+      end
+    end
+  end
   get 'api/map/zones', to: 'kayaktalkie_work_zones#index'
   post 'api/map/zones', to: 'kayaktalkie_work_zones#create'
   patch 'api/map/zones/:id', to: 'kayaktalkie_work_zones#update'
