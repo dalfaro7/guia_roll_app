@@ -1,4 +1,4 @@
-<%= link_to "ReservasARC", reservas_arc_reservations_path %>
+<%= link_to "Volver a reservas", reservas_arc_reservations_path(@filters) %>
 <h1>Reserva <%= @reservation.reference %></h1>
 <dl>
   <% { "Canal" => :channel, "Origen" => :commercial_origin, "Referencia comercial" => :origin_reference,
@@ -15,5 +15,5 @@
     <pre><%= JSON.pretty_generate(event.payload) %></pre>
   </details>
 <% end %>
-<%= link_to "Anterior", reservas_arc_reservation_path(@reservation, page: @page - 1) if @page > 1 %>
-<%= link_to "Siguiente", reservas_arc_reservation_path(@reservation, page: @page + 1) if @events.size > 50 %>
+<%= link_to "Anterior", reservas_arc_reservation_path(@reservation, @filters.merge(page: @page - 1)) if @page > 1 %>
+<%= link_to "Siguiente", reservas_arc_reservation_path(@reservation, @filters.merge(page: @page + 1)) if @events.size > 50 %>
