@@ -1,9 +1,3 @@
-<% commercial_labels = { "confirmed" => "Confirmada", "modified" => "Modificada",
-                         "cancelled" => "Cancelada", "unknown" => "Desconocido" } %>
-<% verification_labels = { "verified" => "Verificada", "pending" => "Pendiente", "partial" => "Parcial",
-                           "discrepancy" => "Discrepancia", "not_found" => "No localizada",
-                           "access_error" => "Error de acceso" } %>
-
 <main class="container-xl pb-4">
   <div class="row g-3 align-items-start mb-4">
     <div class="col-12 col-lg-8">
@@ -114,8 +108,8 @@
                 <% unless @tour_date %><td><%= reservation.tour_date&.strftime("%d/%m/%Y") || "—" %></td><% end %>
                 <td class="text-nowrap"><%= reservation.tour_time&.strftime("%H:%M") || "—" %></td>
                 <td><%= reservation.participants || "—" %></td>
-                <td><%= commercial_labels.fetch(reservation.commercial_status, reservation.commercial_status) %></td>
-                <td><%= verification_labels.fetch(reservation.verification_status, reservation.verification_status) %></td>
+                <td><%= t("reservas_arc.commercial_status.#{reservation.commercial_status}", default: reservation.commercial_status) %></td>
+                <td><%= t("reservas_arc.verification_status.#{reservation.verification_status}", default: reservation.verification_status) %></td>
               </tr>
             <% end %>
           </tbody>
