@@ -1,19 +1,121 @@
-<%= link_to "Volver a reservas", reservas_arc_reservations_path(@filters) %>
-<h1>Reserva <%= @reservation.reference %></h1>
-<dl>
-  <% { "Canal" => :channel, "Origen" => :commercial_origin, "Referencia comercial" => :origin_reference,
-       "Voucher PEEK" => :peek_voucher, "Booking de Agenda" => :agenda_reference, "Cliente" => :customer_name,
-       "Tour" => :tour, "Fecha" => :tour_date, "Participantes" => :participants,
-       "Recogida" => :pickup_place, "Estado" => :commercial_status, "Verificación" => :verification_status }.each do |label, field| %>
-    <dt><%= label %></dt><dd><%= @reservation.public_send(field).presence || "—" %></dd>
-  <% end %>
-</dl>
-<h2>Historial</h2>
-<% @events.first(50).each do |event| %>
-  <details>
-    <summary><%= l(event.occurred_at, format: :short) %> · <%= event.kind %></summary>
-    <pre><%= JSON.pretty_generate(event.payload) %></pre>
-  </details>
-<% end %>
-<%= link_to "Anterior", reservas_arc_reservation_path(@reservation, @filters.merge(page: @page - 1)) if @page > 1 %>
-<%= link_to "Siguiente", reservas_arc_reservation_path(@reservation, @filters.merge(page: @page + 1)) if @events.size > 50 %>
+<% reservation = @reservation %>
+<% commercial_tone = { "confirmed" => "success", "modified" => "primary", "cancelled" => "danger" } %>
+<% verification_tone = { "verified" => "success", "pending" => "warning", "partial" => "warning",
+                         "discrepancy" => "danger", "not_found" => "danger", "access_error" => "danger" } %>
+<% origin = reservation.commercial_origin.to_s %>
+<% origin_label = t("reservas_arc.commercial_origin.#{origin}", default: origin) if origin.present? %>
+
+<main class="container-xl pb-4" aria-labelledby="reservation-title">
+  <%= link_to "← Volver a reservas", reservas_arc_reservations_path(@filters),
+        class: "btn btn-outline-secondary mb-3" %>
+
+  <header class="card shadow-sm border-top border-success border-3 mb-3">
+    <div class="card-body p-3 p-md-4 d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <p class="small text-body-secondary mb-1">Reserva <%= reservation.reference %></p>
+        <h1 id="reservation-title" class="h3 mb-0 text-break"><%= reservation.tour.presence || "Tour sin identificar" %></h1>
+      </div>
+      <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0" aria-label="Estado de la reserva">
+        <li class="badge rounded-pill text-bg-<%= commercial_tone.fetch(reservation.commercial_status, "secondary") %>">
+          Estado: <%= t("reservas_arc.commercial_status.#{reservation.commercial_status}", default: reservation.commercial_status) %>
+        </li>
+        <li class="badge rounded-pill text-bg-<%= verification_tone.fetch(reservation.verification_status, "secondary") %>">
+          Verificación: <%= t("reservas_arc.verification_status.#{reservation.verification_status}", default: reservation.verification_status) %>
+        </li>
+      </ul>
+    </div>
+  </header>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-lg-7">
+      <section class="card shadow-sm h-100" aria-labelledby="reservation-operation-title">
+        <div class="card-body p-3 p-md-4">
+          <h2 class="h5 mb-3" id="reservation-operation-title">Operación</h2>
+          <dl class="row gy-3 mb-0">
+            <div class="col-6 col-sm-4">
+              <dt class="small text-body-secondary fw-normal">Fecha del tour</dt>
+              <dd class="fw-semibold mb-0"><%= reservation.tour_date&.strftime("%d/%m/%Y") || "—" %></dd>
+            </div>
+            <div class="col-6 col-sm-4">
+              <dt class="small text-body-secondary fw-normal">Hora del tour</dt>
+              <dd class="fw-semibold mb-0"><%= reservation.tour_time&.strftime("%H:%M") || "—" %></dd>
+            </div>
+            <div class="col-6 col-sm-4">
+              <dt class="small text-body-secondary fw-normal">Personas</dt>
+              <dd class="fw-semibold mb-0"><%= reservation.participants || "—" %></dd>
+            </div>
+          </dl>
+          <div class="rounded bg-light p-3 mt-3">
+            <h3 class="h6 mb-2">Recogida</h3>
+            <dl class="row gy-2 mb-0">
+              <div class="col-12 col-sm-8">
+                <dt class="small text-body-secondary fw-normal">Punto de recogida</dt>
+                <dd class="mb-0 text-break"><%= reservation.pickup_place.presence || "—" %></dd>
+              </div>
+              <div class="col-12 col-sm-4">
+                <dt class="small text-body-secondary fw-normal">Hora de recogida</dt>
+                <dd class="mb-0"><%= reservation.pickup_time&.strftime("%H:%M") || "—" %></dd>
+              </div>
+            </dl>
+          </div>
+          <% if reservation.notes.present? %>
+            <h3 class="h6 mt-3 mb-2">Notas</h3>
+            <%= simple_format(h(reservation.notes), { class: "mb-0 text-break" }) %>
+          <% end %>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-lg-5">
+      <section class="card shadow-sm h-100" aria-labelledby="reservation-contact-title">
+        <div class="card-body p-3 p-md-4">
+          <h2 class="h5 mb-2" id="reservation-contact-title">Contacto</h2>
+          <%= render "fields", columns: "col-12 col-sm-6", fields: { "Cliente" => reservation.customer_name, "Correo" => reservation.email,
+                "Teléfono" => reservation.phone, "Idioma" => reservation.language } %>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12">
+      <details class="card shadow-sm" open>
+        <summary class="card-header bg-light fw-semibold">Referencias y origen</summary>
+        <div class="card-body px-3 px-md-4">
+          <%= render "fields", columns: "col-12 col-sm-6 col-lg-4", fields: { "Origen comercial" => origin_label, "Canal de registro" => reservation.channel,
+                "Referencia comercial" => reservation.origin_reference, "Voucher PEEK" => reservation.peek_voucher,
+                "Booking de Agenda ARC" => reservation.agenda_reference } %>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <section class="card shadow-sm" aria-labelledby="reservation-history-title">
+    <div class="card-body p-3 p-md-4">
+      <h2 class="h5 mb-3" id="reservation-history-title">Historial</h2>
+      <% if @events.empty? %>
+        <p class="text-body-secondary mb-0">No hay eventos en esta página.</p>
+      <% end %>
+      <% @events.first(50).each do |event| %>
+        <details class="border rounded mb-2">
+          <summary class="px-3 py-2">
+            <span class="fw-semibold"><%= t("reservas_arc.event_kind.#{event.kind}", default: event.kind) %></span>
+            <time class="small text-body-secondary ms-2 text-nowrap" datetime="<%= event.occurred_at.iso8601 %>">
+              <%= event.occurred_at.in_time_zone.strftime("%d/%m/%Y a las %H:%M") %>
+            </time>
+          </summary>
+          <div class="border-top bg-light px-3 pt-3 pb-2">
+            <p class="small text-body-secondary mb-2">Datos del evento</p>
+            <pre class="small overflow-auto"><%= JSON.pretty_generate(event.payload) %></pre>
+          </div>
+        </details>
+      <% end %>
+      <% if @page > 1 || @events.size > 50 %>
+        <nav class="d-flex flex-wrap gap-2 mt-3" aria-label="Páginas del historial">
+          <%= link_to "Anterior", reservas_arc_reservation_path(reservation, @filters.merge(page: @page - 1)),
+                class: "btn btn-outline-secondary" if @page > 1 %>
+          <%= link_to "Siguiente", reservas_arc_reservation_path(reservation, @filters.merge(page: @page + 1)),
+                class: "btn btn-outline-secondary" if @events.size > 50 %>
+        </nav>
+      <% end %>
+    </div>
+  </section>
+</main>

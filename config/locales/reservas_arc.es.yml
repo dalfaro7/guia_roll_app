@@ -1,0 +1,26 @@
+es:
+  reservas_arc:
+    commercial_status:
+      confirmed: Confirmada
+      modified: Modificada
+      cancelled: Cancelada
+      unknown: Desconocido
+    verification_status:
+      verified: Verificada
+      pending: Pendiente
+      partial: Parcial
+      discrepancy: Discrepancia
+      not_found: No localizada
+      access_error: Error de acceso
+    event_kind:
+      change: Cambio en la reserva
+      cancellation: Cancelación
+      communication: Comunicación
+      verification: Verificación
+    commercial_origin:
+      WEBSITE: Sitio web
+      DIRECT: Venta directa
+      VIATOR: Viator
+      GYG: GetYourGuide
+      ARC_AGENCY: Agencia ARC
+      UNKNOWN: Sin determinar

@@ -1,0 +1,8 @@
+<dl class="row gx-3 mb-0">
+  <% fields.each do |label, value| %>
+    <div class="<%= columns %>">
+      <dt class="small text-body-secondary fw-normal border-top pt-2"><%= label %></dt>
+      <dd class="mb-2 text-break"><%= value.presence || "—" %></dd>
+    </div>
+  <% end %>
+</dl>

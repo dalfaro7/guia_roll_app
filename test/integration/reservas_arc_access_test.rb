@@ -123,6 +123,37 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
     assert_select "aside dt", text: "Balsa", count: 0
   end
 
+  test "reservation details separate operations, contact, references and history" do
+    sign_in create_user(:admin)
+    day = Date.new(2026, 12, 6)
+    @reservation.update!(tour: "Balsa River II & III", tour_date: day, tour_time: "09:15",
+      participants: 4, pickup_place: "Hotel de prueba", pickup_time: "08:30",
+      customer_name: "Cliente Prueba", email: "customer@example.test", commercial_origin: "WEBSITE",
+      peek_voucher: "PEEK-151", agenda_reference: "ARC-151", commercial_status: "confirmed",
+      verification_status: "verified", notes: "<img src='https://example.test/note'>")
+    @reservation.events.create!(kind: "verification", event_key: "verify-detail",
+      occurred_at: Time.utc(2026, 12, 6, 15), actor: "jarvis", payload: { agenda: "Coincide" })
+
+    get reservas_arc_reservation_path(@reservation, tour_date: day.iso8601, reference: "PEEK-151")
+    assert_response :success
+    assert_select "h1", text: "Balsa River II & III"
+    assert_select "[aria-label='Estado de la reserva'] li", text: "Estado: Confirmada"
+    assert_select "[aria-label='Estado de la reserva'] li", text: "Verificación: Verificada"
+    assert_select "section[aria-labelledby='reservation-operation-title']" do
+      assert_select "dd", text: "09:15"
+      assert_select "dd", text: "08:30"
+      assert_select "dd", text: "Hotel de prueba"
+      assert_select "img", count: 0
+    end
+    assert_select "section[aria-labelledby='reservation-contact-title'] dd", text: "customer@example.test"
+    assert_select "details[open] dd", text: "Sitio web"
+    assert_select "details[open] dd", text: "ARC-151"
+    assert_select "section[aria-labelledby='reservation-history-title'] details summary", text: /Verificación/
+    assert_select "section[aria-labelledby='reservation-history-title'] pre", text: /Coincide/
+    assert_select "a[href=?]", reservas_arc_reservations_path(tour_date: day.iso8601, reference: "PEEK-151"),
+      text: /Volver a reservas/
+  end
+
   private
 
   def create_reservation(reference, date, product)
