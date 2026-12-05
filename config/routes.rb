@@ -8,7 +8,17 @@ Rails.application.routes.draw do
       namespace :v1 do
         resources :reservations, only: [:index, :show, :create] do
           get :history, on: :member
+          post :events, to: "operations#record_event"
         end
+        get "protocol", to: "operations#protocol"
+        get "mappings", to: "operations#mappings"
+        get "processed_emails", to: "operations#check_email"
+        post "processed_emails", to: "operations#mark_email"
+        get "incidents", to: "operations#incidents"
+        post "incidents", to: "operations#record_incident"
+        patch "incidents/:id/resolve", to: "operations#resolve_incident"
+        post "audits", to: "operations#record_audit"
+        post "executions", to: "operations#record_execution"
       end
     end
   end

@@ -2,7 +2,15 @@ set -euo pipefail
 export PATH="$(pg_config --bindir):$PATH"
 cd "$(dirname "$0")/../.."
 scratch=$(mktemp -d)
-trap 'pg_ctl -D "$scratch/data" -m immediate stop >/dev/null 2>&1 || true' EXIT
+cleanup() {
+  if [ -n "${rails_pid:-}" ]; then
+    kill "$rails_pid" 2>/dev/null || true
+    wait "$rails_pid" 2>/dev/null || true
+  fi
+  pg_ctl -D "$scratch/data" -m immediate stop >/dev/null 2>&1 || true
+  rm -rf -- "$scratch"
+}
+trap cleanup EXIT
 initdb -A trust -D "$scratch/data" > /dev/null
 pg_ctl -D "$scratch/data" -o "-h 127.0.0.1 -p 55472 -k $scratch" -l "$scratch/postgres.log" start >/dev/null
 export PGHOST=127.0.0.1 PGPORT=55472
@@ -30,3 +38,17 @@ SQL
 bundle exec rails db:schema:load
 bundle exec rails db:migrate
 bundle exec rails runner test/reservas_arc/verify.rb
+
+bundle exec rails server -b 127.0.0.1 -p 55474 -P "$scratch/puma.pid" >"$scratch/puma.log" 2>&1 &
+rails_pid=$!
+for attempt in $(seq 1 60); do
+  if status=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:55474/api/reservasarc/v1/protocol 2>/dev/null) && [ "$status" = 401 ]; then
+    break
+  fi
+  if [ "$attempt" = 60 ] || ! kill -0 "$rails_pid" 2>/dev/null; then
+    cat "$scratch/puma.log"
+    exit 1
+  fi
+  sleep 1
+done
+ruby test/reservas_arc/verify_http.rb

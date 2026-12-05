@@ -1,24 +1,21 @@
 module Api
   module ReservasArc
     module V1
-      class ReservationsController < ActionController::API
-        before_action :authenticate_jarvis!
-
-        rescue_from ActiveRecord::RecordNotFound do
-          render json: { error: "not_found" }, status: :not_found
-        end
-
-        rescue_from ActionController::ParameterMissing, ActiveRecord::RecordInvalid, ArgumentError do
-          render json: { error: "invalid_request" }, status: :unprocessable_entity
-        end
-
-        rescue_from ::ReservasArc::Ingest::Conflict do
-          render json: { error: "reservation_or_event_conflict" }, status: :conflict
-        end
-
+      class ReservationsController < BaseController
         def index
           scope = reservation_model.order(:id)
-          scope = scope.matching(params[:reference].strip) if params[:reference].present?
+          if params[:channel].present?
+            channel = params[:channel]
+            reference = params.require(:reference)
+            raise ArgumentError unless %w[PEEK VIATOR GYG].include?(channel) && reference.is_a?(String)
+
+            scope = scope.where(channel: channel, reference: reference.strip)
+          elsif params[:reference].present?
+            reference = params[:reference]
+            raise ArgumentError unless reference.is_a?(String)
+
+            scope = scope.matching(reference.strip)
+          end
           scope = scope.where(tour_date: Date.iso8601(params[:tour_date])) if params[:tour_date].present?
           render json: { reservations: page(scope) }
         end
@@ -48,18 +45,6 @@ module Api
           ::ReservasArc::Reservation
         end
 
-        def page(scope)
-          scope.limit((params[:limit] || 100).to_i.clamp(1, 200)).offset(params[:offset].to_i.clamp(0, 100_000))
-        end
-
-        def authenticate_jarvis!
-          expected = ENV["RESERVAS_ARC_JARVIS_TOKEN"]
-          supplied = request.authorization.to_s[/\ABearer (\S+)\z/, 1]
-          return if expected.present? && supplied &&
-            ActiveSupport::SecurityUtils.secure_compare(expected, supplied)
-
-          head :unauthorized
-        end
       end
     end
   end
