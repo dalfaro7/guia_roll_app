@@ -1,0 +1,21 @@
+<h1>ReservasARC</h1>
+<%= form_with url: reservas_arc_reservations_path, method: :get do |form| %>
+  <%= form.label :reference, "Referencia, voucher PEEK o Booking de Agenda" %>
+  <%= form.search_field :reference, value: @reference %>
+  <%= form.submit "Buscar" %>
+<% end %>
+<table>
+  <thead><tr><th>Referencia</th><th>Tour</th><th>Fecha</th><th>Estado</th><th>Verificación</th></tr></thead>
+  <tbody>
+    <% @reservations.first(50).each do |reservation| %>
+      <tr>
+        <td><%= link_to reservation.reference, reservas_arc_reservation_path(reservation) %></td>
+        <td><%= reservation.tour %></td><td><%= reservation.tour_date %></td>
+        <td><%= reservation.commercial_status %></td><td><%= reservation.verification_status %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+<% if @reservations.empty? %><p>Sin reservas para esta búsqueda.</p><% end %>
+<%= link_to "Anterior", reservas_arc_reservations_path(reference: @reference, page: @page - 1) if @page > 1 %>
+<%= link_to "Siguiente", reservas_arc_reservations_path(reference: @reference, page: @page + 1) if @reservations.size > 50 %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_23_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -509,6 +509,108 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_000001) do
     t.index ["office_employee_id"], name: "index_office_vacation_credits_on_office_employee_id"
   end
 
+  create_table "reservas_arc_audit_runs", force: :cascade do |t|
+    t.timestamptz "recorded_at", default: -> { "now()" }, null: false
+    t.text "run_key", null: false
+    t.jsonb "summary", null: false
+    t.date "tour_date", null: false
+
+    t.unique_constraint ["run_key"], name: "reservas_arc_audit_runs_run_key_key"
+  end
+
+  create_table "reservas_arc_execution_logs", primary_key: "run_key", id: :text, force: :cascade do |t|
+    t.jsonb "details", null: false
+    t.text "process", null: false
+    t.timestamptz "recorded_at", default: -> { "now()" }, null: false
+    t.text "status", null: false
+  end
+
+  create_table "reservas_arc_incidents", force: :cascade do |t|
+    t.jsonb "details", null: false
+    t.jsonb "evidence"
+    t.text "incident_key", null: false
+    t.text "priority", null: false
+    t.bigint "reservation_id", null: false
+    t.text "status", default: "open", null: false
+    t.timestamptz "updated_at", default: -> { "now()" }, null: false
+
+    t.check_constraint "priority = ANY (ARRAY['critical'::text, 'high'::text, 'medium'::text, 'low'::text])", name: "reservas_arc_incidents_priority_check"
+    t.check_constraint "status = ANY (ARRAY['open'::text, 'resolved'::text])", name: "reservas_arc_incidents_status_check"
+    t.unique_constraint ["reservation_id", "incident_key"], name: "reservas_arc_incidents_reservation_id_incident_key_key"
+  end
+
+  create_table "reservas_arc_mappings", primary_key: ["kind", "channel", "external_name"], force: :cascade do |t|
+    t.text "canonical_name", null: false
+    t.text "channel", null: false
+    t.text "external_name", null: false
+    t.text "kind", null: false
+    t.check_constraint "kind = ANY (ARRAY['tour'::text, 'pickup'::text])", name: "reservas_arc_mappings_kind_check"
+  end
+
+  create_table "reservas_arc_processed_emails", primary_key: ["mailbox", "message_id", "process"], force: :cascade do |t|
+    t.text "mailbox", null: false
+    t.text "message_id", null: false
+    t.text "process", null: false
+    t.timestamptz "recorded_at", default: -> { "now()" }, null: false
+    t.bigint "reservation_id"
+  end
+
+  create_table "reservas_arc_protocol_versions", primary_key: "version", id: :text, force: :cascade do |t|
+    t.boolean "active", default: false, null: false
+    t.text "content", null: false
+    t.timestamptz "created_at", default: -> { "now()" }, null: false
+    t.index ["active"], name: "reservas_arc_protocol_one_active", unique: true, where: "active"
+  end
+
+  create_table "reservas_arc_reservation_events", force: :cascade do |t|
+    t.text "actor", null: false
+    t.text "event_key", null: false
+    t.text "kind", null: false
+    t.timestamptz "occurred_at", null: false
+    t.jsonb "payload", null: false
+    t.timestamptz "recorded_at", default: -> { "now()" }, null: false
+    t.bigint "reservation_id", null: false
+
+    t.check_constraint "kind = ANY (ARRAY['change'::text, 'cancellation'::text, 'communication'::text, 'verification'::text])", name: "reservas_arc_reservation_events_kind_check"
+    t.unique_constraint ["reservation_id", "kind", "event_key"], name: "reservas_arc_reservation_even_reservation_id_kind_event_key_key"
+  end
+
+  create_table "reservas_arc_reservations", force: :cascade do |t|
+    t.text "agenda_reference"
+    t.decimal "amount", precision: 14, scale: 2
+    t.timestamptz "booked_at"
+    t.text "channel", null: false
+    t.text "commercial_origin"
+    t.text "commercial_status", default: "unknown", null: false
+    t.timestamptz "created_at", default: -> { "now()" }, null: false
+    t.text "currency"
+    t.text "customer_name"
+    t.text "email"
+    t.text "email_type"
+    t.text "language"
+    t.text "notes"
+    t.text "origin_reference"
+    t.integer "participants"
+    t.text "peek_voucher"
+    t.text "phone"
+    t.text "pickup_place"
+    t.time "pickup_time"
+    t.text "reference", null: false
+    t.jsonb "source_values", default: {}, null: false
+    t.text "tour"
+    t.date "tour_date"
+    t.time "tour_time"
+    t.timestamptz "updated_at", default: -> { "now()" }, null: false
+    t.text "verification_status", default: "pending", null: false
+    t.index ["tour_date"], name: "reservas_arc_tour_date_idx"
+    t.check_constraint "amount >= 0::numeric", name: "reservas_arc_reservations_amount_check"
+    t.check_constraint "channel = ANY (ARRAY['PEEK'::text, 'VIATOR'::text, 'GYG'::text])", name: "reservas_arc_reservations_channel_check"
+    t.check_constraint "commercial_origin = ANY (ARRAY['WEBSITE'::text, 'DIRECT'::text, 'VIATOR'::text, 'GYG'::text, 'ARC_AGENCY'::text, 'UNKNOWN'::text])", name: "reservas_arc_reservations_commercial_origin_check"
+    t.check_constraint "length(reference) > 0", name: "reservas_arc_reservations_reference_check"
+    t.check_constraint "participants > 0", name: "reservas_arc_reservations_participants_check"
+    t.unique_constraint ["channel", "reference"], name: "reservas_arc_reservations_channel_reference_key"
+  end
+
   create_table "roll_note_guide_days", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "guide_day_id", null: false
@@ -846,6 +948,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_23_000001) do
   add_foreign_key "office_employee_days", "office_vacation_credits"
   add_foreign_key "office_overtimes", "office_employees"
   add_foreign_key "office_vacation_credits", "office_employees"
+  add_foreign_key "reservas_arc_incidents", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_incidents_reservation_id_fkey"
+  add_foreign_key "reservas_arc_processed_emails", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_processed_emails_reservation_id_fkey"
+  add_foreign_key "reservas_arc_reservation_events", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_reservation_events_reservation_id_fkey"
   add_foreign_key "roll_note_guide_days", "guide_days"
   add_foreign_key "roll_note_guide_days", "roll_notes"
   add_foreign_key "roll_notes", "users", column: "created_by_id"

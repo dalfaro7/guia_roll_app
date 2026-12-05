@@ -1,0 +1,19 @@
+<%= link_to "ReservasARC", reservas_arc_reservations_path %>
+<h1>Reserva <%= @reservation.reference %></h1>
+<dl>
+  <% { "Canal" => :channel, "Origen" => :commercial_origin, "Referencia comercial" => :origin_reference,
+       "Voucher PEEK" => :peek_voucher, "Booking de Agenda" => :agenda_reference, "Cliente" => :customer_name,
+       "Tour" => :tour, "Fecha" => :tour_date, "Participantes" => :participants,
+       "Recogida" => :pickup_place, "Estado" => :commercial_status, "Verificación" => :verification_status }.each do |label, field| %>
+    <dt><%= label %></dt><dd><%= @reservation.public_send(field).presence || "—" %></dd>
+  <% end %>
+</dl>
+<h2>Historial</h2>
+<% @events.first(50).each do |event| %>
+  <details>
+    <summary><%= l(event.occurred_at, format: :short) %> · <%= event.kind %></summary>
+    <pre><%= JSON.pretty_generate(event.payload) %></pre>
+  </details>
+<% end %>
+<%= link_to "Anterior", reservas_arc_reservation_path(@reservation, page: @page - 1) if @page > 1 %>
+<%= link_to "Siguiente", reservas_arc_reservation_path(@reservation, page: @page + 1) if @events.size > 50 %>
