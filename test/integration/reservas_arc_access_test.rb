@@ -88,6 +88,41 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
     assert_select "input[type='date'][value=?]", Date.current.iso8601
   end
 
+  test "product totals include all filtered pages and exclude cancelled reservations" do
+    sign_in create_user(:admin)
+    day = Date.new(2026, 12, 20)
+    51.times do |i|
+      ReservasArc::Reservation.create!(channel: "PEEK", reference: "BALSA-TOTAL-#{i}",
+        tour_date: day, tour: i.even? ? "Balsa" : " Balsa ", participants: 2, commercial_status: "confirmed")
+    end
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "SARA-TOTAL", tour_date: day,
+      tour: "Sarapiquí", participants: 3, commercial_status: "modified")
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "UNKNOWN-PRODUCT", tour_date: day,
+      participants: 1)
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "NO-COUNT", tour_date: day, tour: "Balsa")
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "CANCELLED-TOTAL", tour_date: day,
+      tour: "Balsa", participants: 9, commercial_status: "cancelled")
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "OTHER-DAY-TOTAL", tour_date: day.tomorrow,
+      tour: "Balsa", participants: 10)
+
+    [1, 2].each do |page|
+      get reservas_arc_reservations_path, params: { tour_date: day.iso8601, page: page }
+      assert_response :success
+      assert_select "#reservasarc-people-total", text: "106"
+      assert_select "aside dl div", count: 3
+      assert_select "aside dt", text: "Balsa", count: 1
+      assert_select "aside dd", text: "102", count: 1
+      assert_select "aside dd", text: "3"
+      assert_select "aside dd", text: "1"
+    end
+
+    get reservas_arc_reservations_path, params: { tour_date: day.iso8601, reference: "SARA-TOTAL" }
+    assert_response :success
+    assert_select "#reservasarc-people-total", text: "3"
+    assert_select "aside dt", text: "Sarapiquí", count: 1
+    assert_select "aside dt", text: "Balsa", count: 0
+  end
+
   private
 
   def create_reservation(reference, date, product)
