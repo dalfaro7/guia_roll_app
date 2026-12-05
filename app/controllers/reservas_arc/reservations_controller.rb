@@ -14,8 +14,11 @@ module ReservasArc
       scope = scope.where(tour_date: @tour_date) if @tour_date
       scope = scope.matching(@reference) if @reference.present?
       @reservation_count = scope.count
-      reservations = scope.order(Arel.sql("NULLIF(BTRIM(tour), '') ASC NULLS LAST"),
-                                 :tour_date, :tour_time, :id)
+      product = Arel.sql("NULLIF(BTRIM(tour), '')")
+      @people_by_product = scope.where.not(commercial_status: "cancelled").group(product)
+                                .order(product.asc.nulls_last).sum(:participants)
+      @people_total = @people_by_product.values.sum
+      reservations = scope.order(product.asc.nulls_last, :tour_date, :tour_time, :id)
                           .offset((@page - 1) * 50).limit(51).to_a
       @has_next_page = reservations.size > 50
       @product_groups = reservations.first(50).group_by { |reservation| reservation.tour.to_s.strip.presence }

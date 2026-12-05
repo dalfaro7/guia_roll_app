@@ -5,46 +5,79 @@
                            "access_error" => "Error de acceso" } %>
 
 <main class="container-xl pb-4">
-  <section class="card shadow-sm mb-4" aria-labelledby="reservasarc-title">
-    <div class="card-body p-3 p-md-4">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-        <h1 class="h3 mb-0" id="reservasarc-title">ReservasARC</h1>
-        <nav class="d-flex flex-wrap gap-2" aria-label="Fechas rápidas">
-          <%= link_to "Hoy", reservas_arc_reservations_path(tour_date: @today.iso8601),
-                class: (@tour_date == @today ? "btn btn-success" : "btn btn-outline-success"),
-                aria: { current: (@tour_date == @today ? "date" : nil) } %>
-          <%= link_to "Ver mañana", reservas_arc_reservations_path(tour_date: @today.tomorrow.iso8601),
-                class: (@tour_date == @today.tomorrow ? "btn btn-success" : "btn btn-outline-success"),
-                aria: { current: (@tour_date == @today.tomorrow ? "date" : nil) } %>
-        </nav>
-      </div>
+  <div class="row g-3 align-items-start mb-4">
+    <div class="col-12 col-lg-8">
+      <section class="card shadow-sm" aria-labelledby="reservasarc-title">
+        <div class="card-body p-3 p-md-4">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <h1 class="h3 mb-0" id="reservasarc-title">ReservasARC</h1>
+            <nav class="d-flex flex-wrap gap-2" aria-label="Fechas rápidas">
+              <%= link_to "Hoy", reservas_arc_reservations_path(tour_date: @today.iso8601),
+                    class: (@tour_date == @today ? "btn btn-success" : "btn btn-outline-success"),
+                    aria: { current: (@tour_date == @today ? "date" : nil) } %>
+              <%= link_to "Ver mañana", reservas_arc_reservations_path(tour_date: @today.tomorrow.iso8601),
+                    class: (@tour_date == @today.tomorrow ? "btn btn-success" : "btn btn-outline-success"),
+                    aria: { current: (@tour_date == @today.tomorrow ? "date" : nil) } %>
+            </nav>
+          </div>
 
-      <% if @invalid_date %>
-        <p class="alert alert-warning" role="status">La fecha no es válida. Se muestran las reservas de hoy.</p>
-      <% end %>
+          <% if @invalid_date %>
+            <p class="alert alert-warning" role="status">La fecha no es válida. Se muestran las reservas de hoy.</p>
+          <% end %>
 
-      <%= form_with url: reservas_arc_reservations_path, method: :get, class: "row g-3 align-items-end" do |form| %>
-        <div class="col-12 col-sm-4 col-lg-3">
-          <%= form.label :tour_date, "Fecha del tour", class: "form-label" %>
-          <%= form.date_field :tour_date, value: @tour_date, class: "form-control" %>
-        </div>
-        <div class="col-12 col-sm col-lg-6">
-          <%= form.label :reference, "Referencia", class: "form-label" %>
-          <%= form.search_field :reference, value: @reference, class: "form-control",
-                placeholder: "Referencia comercial, voucher PEEK o Booking de Agenda" %>
-        </div>
-        <div class="col-12 col-sm-auto">
-          <%= form.submit "Filtrar", class: "btn btn-success w-100" %>
-        </div>
-      <% end %>
+          <%= form_with url: reservas_arc_reservations_path, method: :get, class: "row g-3 align-items-end" do |form| %>
+            <div class="col-12 col-md-4 col-xl-3">
+              <%= form.label :tour_date, "Fecha del tour", class: "form-label" %>
+              <%= form.date_field :tour_date, value: @tour_date, class: "form-control" %>
+            </div>
+            <div class="col-12 col-md">
+              <%= form.label :reference, "Referencia", class: "form-label" %>
+              <%= form.search_field :reference, value: @reference, class: "form-control",
+                    placeholder: "Referencia comercial, voucher PEEK o Booking de Agenda" %>
+            </div>
+            <div class="col-12 col-sm-auto">
+              <%= form.submit "Filtrar", class: "btn btn-success w-100" %>
+            </div>
+          <% end %>
 
-      <% if @reference.present? && @tour_date %>
-        <%= link_to "Buscar esta referencia en todas las fechas",
-              reservas_arc_reservations_path(reference: @reference, scope: "all"),
-              class: "d-inline-block mt-3" %>
-      <% end %>
+          <% if @reference.present? && @tour_date %>
+            <%= link_to "Buscar esta referencia en todas las fechas",
+                  reservas_arc_reservations_path(reference: @reference, scope: "all"),
+                  class: "d-inline-block mt-3" %>
+          <% end %>
+        </div>
+      </section>
     </div>
-  </section>
+    <aside class="col-12 col-lg-4" aria-labelledby="reservasarc-summary-title">
+      <div class="card shadow-sm border-top border-success border-3">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+          <h2 class="h6 mb-0" id="reservasarc-summary-title">Personas por producto</h2>
+          <span class="small text-body-secondary">
+            <%= @tour_date ? @tour_date.strftime("%d/%m/%Y") : "Todas las fechas" %>
+          </span>
+        </div>
+        <div class="card-body py-3">
+          <p class="d-flex justify-content-between align-items-baseline fs-5 fw-semibold mb-2">
+            <span>Total</span>
+            <strong class="fs-3 text-success" id="reservasarc-people-total"><%= @people_total %></strong>
+          </p>
+          <% if @people_by_product.empty? %>
+            <p class="small text-body-secondary mb-2">Sin reservas para este resumen.</p>
+          <% else %>
+            <dl class="mb-2">
+              <% @people_by_product.each do |product, people| %>
+                <div class="d-flex justify-content-between gap-3 py-1 border-top">
+                  <dt class="fw-normal"><%= product || "Sin producto" %></dt>
+                  <dd class="fw-semibold text-end mb-0"><%= people %></dd>
+                </div>
+              <% end %>
+            </dl>
+          <% end %>
+          <p class="small text-body-secondary mb-0">Personas registradas. Excluye reservas canceladas.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
 
   <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
     <h2 class="h5 mb-0"><%= @tour_date ? "Reservas del #{@tour_date.strftime('%d/%m/%Y')}" : "Reservas en todas las fechas" %></h2>
