@@ -61,6 +61,17 @@
           <p class="small text-body-secondary mt-2 mb-0">La generación de borradores con IA requiere configuración.</p>
         <% end %>
         <% if @reply %>
+          <% if @draft_sources.any? %>
+            <details class="mt-3">
+              <summary>Fuentes del borrador</summary>
+              <ul class="mb-2 mt-2">
+                <% @draft_sources.each do |version| %>
+                  <li><%= link_to version.source.title, reservas_arc_knowledge_source_path(version.source, version_id: version.id) %>
+                    · aprobada el <%= l(version.approved_at.to_date, format: :long) %></li>
+                <% end %>
+              </ul>
+            </details>
+          <% end %>
           <%= form_with url: send_reply_reservas_arc_lead_path(@lead), class: "mt-3" do |form| %>
             <%= form.hidden_field :reply_id, value: @reply.id %>
             <p class="mb-2">Para <strong><%= @lead.email %></strong></p>
