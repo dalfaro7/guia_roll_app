@@ -3,7 +3,7 @@ module Api
     module V1
       class ReservationsController < BaseController
         def index
-          scope = reservation_model.order(:id)
+          scope = reservations_with_product.order(:id)
           if params[:channel].present?
             channel = params[:channel]
             reference = params.require(:reference)
@@ -21,7 +21,7 @@ module Api
         end
 
         def show
-          render json: reservation_model.find(params[:id])
+          render json: reservations_with_product.find(params[:id])
         end
 
         def history
@@ -36,10 +36,15 @@ module Api
             channel: payload.require(:channel), reference: payload.require(:reference),
             event_key: params.require(:event_key), attributes: attributes
           )
-          render json: reservation
+          render json: reservations_with_product.find(reservation.id)
         end
 
         private
+
+        def reservations_with_product
+          reservation_model.select("reservas_arc_reservations.*",
+            ::ReservasArc::Mapping::TOUR_PRODUCT.as("canonical_product"))
+        end
 
         def reservation_model
           ::ReservasArc::Reservation
