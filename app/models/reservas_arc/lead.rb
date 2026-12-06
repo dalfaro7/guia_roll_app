@@ -6,10 +6,11 @@ module ReservasArc
       "email" => "Correo", "website" => "Formulario web", "whatsapp" => "WhatsApp", "other" => "Otro"
     }.freeze
     STAGES = {
-      "new" => "Nuevo", "in_progress" => "En atención", "qualified" => "Calificado",
-      "quoted" => "Cotizado", "follow_up" => "Seguimiento", "converted" => "Convertido",
-      "lost" => "Perdido", "ineligible" => "No elegible"
+      "new" => "Nuevo", "in_progress" => "En atención y seguimiento", "waiting_reply" => "En espera de respuesta",
+      "quoted" => "Cotizado", "pending_payment" => "Pendiente de pago", "converted" => "Convertido",
+      "lost" => "Perdido", "ineligible" => "No aplica"
     }.freeze
+    HISTORICAL_STAGES = STAGES.merge("qualified" => "Calificado", "follow_up" => "Seguimiento").freeze
     TRACKED_FIELDS = %w[stage owner_id follow_up_at reservation_id lost_reason].freeze
 
     belongs_to :owner, class_name: "User", optional: true
@@ -29,6 +30,14 @@ module ReservasArc
     validates :reservation, presence: true, if: -> { reservation_id.present? }
     validate :authorized_owner
 
+    # Called with the lead locked in the transaction that records the first reply.
+    def record_first_response!
+      return unless stage == "new"
+
+      update!(stage: "in_progress")
+      activities.create!(changeset: { "stage" => saved_change_to_stage }, note: "Primera respuesta confirmada en Gmail.")
+    end
+
     private
 
     def authorized_owner
@@ -37,7 +46,7 @@ module ReservasArc
 
     def confirmed_reservation_for_conversion
       return unless stage == "converted" && (new_record? || will_save_change_to_stage? || will_save_change_to_reservation_id?)
-      return if reservation && %w[confirmed modified].include?(reservation.commercial_status)
+      return if reservation&.commercial_status == "confirmed"
 
       errors.add(:base, "La conversión requiere una reserva confirmada en ReservasARC.")
     end

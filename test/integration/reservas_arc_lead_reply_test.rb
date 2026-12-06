@@ -13,6 +13,7 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     sign_in @admin
     post prepare_reply_reservas_arc_lead_path(@lead)
     draft = @lead.replies.find_by!(status: "draft")
+    assert_equal "new", @lead.reload.stage
     sends = []
     with_gmail(sends) do
       2.times do
@@ -30,6 +31,8 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_equal "parent@example.test", email.references
     assert_equal ["sent", "def", @admin.id], draft.reload.attributes.values_at("status", "gmail_message_id", "actor_id")
     assert_equal 1, @lead.replies.count
+    assert_equal "in_progress", @lead.reload.stage
+    assert_equal [["new", "in_progress"]], @lead.activities.map { |activity| activity.changeset.fetch("stage") }
     get reservas_arc_lead_path(@lead)
     assert_select "#conversation article", count: 2
   end
@@ -51,10 +54,12 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     end
     assert_equal 1, sends.length
     assert_equal "Respuesta de prueba", draft.reload.body
+    assert_equal "new", @lead.reload.stage
   end
 
   test "sync imports a direct Gmail response once without counting the original or another recipient" do
     sign_in @admin
+    @lead.update!(stage: "quoted")
     @lead.replies.create!(status: "sent", gmail_message_id: "def", sent_at: Time.current, actor: @admin)
     sends = []
     with_gmail(sends, metadata_only: true) do
@@ -75,10 +80,24 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_nil external.actor_id
     assert_equal "Texto original desde Gmail.\nSegunda línea.", external.body
     assert_equal 2, @lead.replies.count
+    assert_equal "quoted", @lead.reload.stage
     assert_empty sends
     get reservas_arc_lead_path(@lead)
     assert_select "#conversation article", text: /Enviado desde Gmail/
     assert_select "#conversation article", text: /Texto original desde Gmail/
+  end
+
+  test "the first reply synced from Gmail moves a new lead into attention and follow-up" do
+    sign_in @admin
+    follow_up = 3.days.from_now.change(usec: 0)
+    @lead.update!(follow_up_at: follow_up)
+    with_gmail([]) do
+      post sync_gmail_reservas_arc_lead_path(@lead)
+      assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
+    end
+    assert_equal "in_progress", @lead.reload.stage
+    assert_equal follow_up, @lead.follow_up_at
+    assert_equal ["new", "in_progress"], @lead.activities.sole.changeset.fetch("stage")
   end
 
   test "the conversation hides quoted form details from Gmail while retaining the stored message" do
