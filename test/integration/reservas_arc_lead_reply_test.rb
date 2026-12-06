@@ -55,6 +55,11 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
 
   test "AI writes an editable draft without sending a message" do
     sign_in @admin
+    source = ReservasArc::KnowledgeSource.create!(title: "Consulta de prueba", category: "faq",
+      url: "https://arenalrafting.com/test-draft-source/")
+    approved = source.import!("Approved inquiry details for testing.")
+    approved.update!(approved_by: @admin, approved_at: Time.current)
+    source.import!("Unapproved content is never included.")
     gateway_class = ReservasArc::LeadConversation
     original = gateway_class.instance_method(:request)
     model = ENV["RESERVAS_ARC_OPENAI_MODEL"]
@@ -77,7 +82,11 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_equal false, requests.first.last[:store]
     get reservas_arc_lead_path(@lead)
     assert_includes requests.first.last.fetch(:instructions), "Inglés"
+    assert_includes requests.first.last.fetch(:input), "Approved inquiry details"
+    refute_includes requests.first.last.fetch(:input), "Unapproved content"
+    assert_equal [approved.id], @lead.replies.find_by!(status: "draft").knowledge_version_ids
     assert_select "textarea[name='gmail_reply_body']", text: "Thank you for your inquiry."
+    assert_select "summary", text: "Fuentes del borrador"
   ensure
     gateway_class.define_method(:request, original)
     gateway_class.send(:private, :request)
