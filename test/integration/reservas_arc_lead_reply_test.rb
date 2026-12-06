@@ -81,6 +81,20 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_select "#conversation article", text: /Texto original desde Gmail/
   end
 
+  test "the conversation hides quoted form details from Gmail while retaining the stored message" do
+    sign_in @admin
+    original = "Hello,\n\nThank you for reaching out.\nBest regards,\n\n" \
+      "El sáb, 5 dic 2026 a la(s) 2:02 p.m., ARENAL RAFTING (\narenalrafting@gmail.com) escribió:\n\n" \
+      "> Full Name: Test Guest\n> Original form details\n\n-- \nFirma automática"
+    reply = @lead.replies.create!(status: "sent", gmail_message_id: "bcd", sent_at: Time.current, body: original)
+    get reservas_arc_lead_path(@lead)
+    assert_response :success
+    assert_select "#conversation article", text: /Thank you for reaching out/
+    assert_select "#conversation article", text: /Best regards/
+    assert_select "#conversation article", text: /Original form details|Firma automática|escribió:/, count: 0
+    assert_equal original, reply.reload.body
+  end
+
   test "AI writes an editable draft without sending a message" do
     sign_in @admin
     source = ReservasArc::KnowledgeSource.create!(title: "Consulta de prueba", category: "faq",
