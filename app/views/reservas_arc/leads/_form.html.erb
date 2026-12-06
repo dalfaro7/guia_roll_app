@@ -1,0 +1,46 @@
+<%= form_with model: lead, scope: :lead, class: "row g-3" do |form| %>
+  <% if lead.errors.any? %>
+    <div class="col-12"><div role="alert" class="alert alert-danger mb-0">
+      <ul class="mb-0"><% lead.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div></div>
+  <% end %>
+
+  <%= form.hidden_field :lock_version if lead.persisted? %>
+  <% { name: "Nombre", email: "Correo", phone: "Teléfono", product: "Producto de interés",
+       participants: "Personas", tour_date: "Fecha del tour", follow_up_at: "Próximo seguimiento (CR)",
+       reservation_id: "ID de reserva en Rails", lost_reason: "Motivo de pérdida" }.each do |field, label| %>
+    <div class="col-12 col-md-6">
+      <%= form.label field, label, class: "form-label" %>
+      <% if field == :tour_date %>
+        <%= form.date_field field, class: "form-control" %>
+      <% elsif field == :follow_up_at %>
+        <%= form.datetime_local_field field, class: "form-control" %>
+      <% elsif [:participants, :reservation_id].include?(field) %>
+        <%= form.number_field field, min: 1, class: "form-control" %>
+      <% else %>
+        <%= form.text_field field, required: field == :name, class: "form-control" %>
+      <% end %>
+    </div>
+  <% end %>
+  <div class="col-12 col-md-4">
+    <%= form.label :channel, "Canal", class: "form-label" %>
+    <%= form.select :channel, ReservasArc::Lead::CHANNELS.invert.to_a, {}, class: "form-select" %>
+  </div>
+  <div class="col-12 col-md-4">
+    <%= form.label :stage, "Etapa", class: "form-label" %>
+    <%= form.select :stage, ReservasArc::Lead::STAGES.invert.to_a, {}, class: "form-select" %>
+  </div>
+  <div class="col-12 col-md-4">
+    <%= form.label :owner_id, "Responsable", class: "form-label" %>
+    <%= form.collection_select :owner_id, @owners, :id, :name, { include_blank: "Sin asignar" }, class: "form-select" %>
+  </div>
+  <div class="col-12">
+    <%= form.label :notes, "Resumen de la consulta", class: "form-label" %>
+    <%= form.text_area :notes, rows: 3, class: "form-control" %>
+  </div>
+  <div class="col-12">
+    <%= label_tag :activity_note, "Añadir nota al historial", class: "form-label" %>
+    <%= text_area_tag :activity_note, params[:activity_note], rows: 2, class: "form-control" %>
+  </div>
+  <div class="col-12"><%= form.submit "Guardar lead", class: "btn btn-success" %></div>
+<% end %>

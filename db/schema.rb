@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -539,6 +539,57 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000000) do
     t.unique_constraint ["reservation_id", "incident_key"], name: "reservas_arc_incidents_reservation_id_incident_key_key"
   end
 
+  create_table "reservas_arc_lead_activities", force: :cascade do |t|
+    t.bigint "actor_id", null: false
+    t.jsonb "changeset", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.bigint "lead_id", null: false
+    t.text "note"
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_reservas_arc_lead_activities_on_actor_id"
+    t.index ["lead_id"], name: "index_reservas_arc_lead_activities_on_lead_id"
+  end
+
+  create_table "reservas_arc_lead_messages", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "lead_id", null: false
+    t.string "mailbox", null: false
+    t.string "message_id", null: false
+    t.datetime "received_at", null: false
+    t.string "subject"
+    t.text "summary"
+    t.string "thread_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lead_id"], name: "index_reservas_arc_lead_messages_on_lead_id"
+    t.index ["mailbox", "message_id"], name: "idx_arc_lead_messages_gmail_id", unique: true
+  end
+
+  create_table "reservas_arc_leads", force: :cascade do |t|
+    t.string "channel", null: false
+    t.datetime "created_at", null: false
+    t.string "email"
+    t.datetime "follow_up_at"
+    t.string "gmail_mailbox"
+    t.string "gmail_thread_id"
+    t.integer "lock_version", default: 0, null: false
+    t.string "lost_reason"
+    t.string "name", null: false
+    t.text "notes"
+    t.bigint "owner_id"
+    t.integer "participants"
+    t.string "phone"
+    t.string "product"
+    t.bigint "reservation_id"
+    t.string "stage", default: "new", null: false
+    t.date "tour_date"
+    t.datetime "updated_at", null: false
+    t.index ["gmail_mailbox", "gmail_thread_id"], name: "idx_arc_leads_gmail_thread", unique: true
+    t.index ["owner_id"], name: "index_reservas_arc_leads_on_owner_id"
+    t.index ["reservation_id"], name: "index_reservas_arc_leads_on_reservation_id"
+    t.index ["stage", "follow_up_at"], name: "index_reservas_arc_leads_on_stage_and_follow_up_at"
+    t.check_constraint "participants IS NULL OR participants > 0", name: "reservas_arc_leads_positive_participants"
+  end
+
   create_table "reservas_arc_mappings", primary_key: ["kind", "channel", "external_name"], force: :cascade do |t|
     t.text "canonical_name", null: false
     t.text "channel", null: false
@@ -949,6 +1000,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_000000) do
   add_foreign_key "office_overtimes", "office_employees"
   add_foreign_key "office_vacation_credits", "office_employees"
   add_foreign_key "reservas_arc_incidents", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_incidents_reservation_id_fkey"
+  add_foreign_key "reservas_arc_lead_activities", "reservas_arc_leads", column: "lead_id"
+  add_foreign_key "reservas_arc_lead_activities", "users", column: "actor_id"
+  add_foreign_key "reservas_arc_lead_messages", "reservas_arc_leads", column: "lead_id"
+  add_foreign_key "reservas_arc_leads", "reservas_arc_reservations", column: "reservation_id"
+  add_foreign_key "reservas_arc_leads", "users", column: "owner_id"
   add_foreign_key "reservas_arc_processed_emails", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_processed_emails_reservation_id_fkey"
   add_foreign_key "reservas_arc_reservation_events", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_reservation_events_reservation_id_fkey"
   add_foreign_key "roll_note_guide_days", "guide_days"
