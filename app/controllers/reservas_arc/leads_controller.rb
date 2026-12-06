@@ -70,7 +70,11 @@ module ReservasArc
       return reply_status(reply) unless claimed
 
       gmail_id = conversation.deliver(payload)
-      reply.update!(status: "sent", gmail_message_id: gmail_id, sent_at: Time.current)
+      @lead.with_lock do
+        first_response = !@lead.replies.where(status: "sent").exists?
+        reply.update!(status: "sent", gmail_message_id: gmail_id, sent_at: Time.current)
+        @lead.record_first_response! if first_response
+      end
       reply_status(reply)
     rescue LeadConversation::Error
       if claimed
@@ -87,7 +91,8 @@ module ReservasArc
         next if @lead.replies.where(status: %w[sending uncertain]).exists?
 
         registered = @lead.replies.where(gmail_message_id: messages.pluck(:gmail_message_id)).index_by(&:gmail_message_id)
-        messages.count do |message|
+        first_response = !@lead.replies.where(status: "sent").exists?
+        updated = messages.count do |message|
           gmail_id = message.fetch(:gmail_message_id)
           existing = registered[gmail_id]
           if existing
@@ -98,6 +103,8 @@ module ReservasArc
             registered[gmail_id] = @lead.replies.create!(message)
           end
         end
+        @lead.record_first_response! if first_response && updated.positive?
+        updated
       end
       path = reservas_arc_lead_path(@lead, anchor: "conversation")
       if imported.nil?
