@@ -1,5 +1,6 @@
 require "test_helper"
 require_relative "../../db/migrate/20261206000003_seed_reservas_arc_tour_mappings"
+require_relative "../../db/migrate/20261206000004_add_reservas_arc_combo_and_private_tour"
 
 class ReservasArcAccessTest < ActionDispatch::IntegrationTest
   setup do
@@ -20,6 +21,22 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
     assert_equal "Sarapiqui 3&4", response.parsed_body.fetch("canonical_product")
   ensure
     ENV["RESERVAS_ARC_JARVIS_TOKEN"] = previous_token
+  end
+
+  test "the combo and private tour are separate products and the test record is ignored" do
+    migration = AddReservasArcComboAndPrivateTour.new
+    migration.suppress_messages { migration.up }
+    sign_in create_user(:admin)
+    day = Date.current
+    create_reservation("COMBO-TEST", day, "Rafting & Waterfall Rappeling")
+    create_reservation("PRIVATE-TEST", day, "Private Tour (Class II, III & IV)")
+    create_reservation("TEST-MCP-4691309982", day, nil)
+
+    get reservas_arc_reservations_path
+    assert_response :success
+    assert_select "section[aria-label=?] tbody tr", "Rafting & Waterfall Rappeling", count: 1
+    assert_select "section[aria-label=?] tbody tr", "Tour Privado", count: 1
+    assert_select "tbody a", text: "TEST-MCP-4691309982", count: 0
   end
 
   test "administrators can find ReservasARC in the menu and open its records" do

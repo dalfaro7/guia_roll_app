@@ -10,7 +10,7 @@ module ReservasArc
       @filters = { reference: @reference.presence, tour_date: @tour_date&.iso8601,
                    scope: ("all" if @tour_date.nil?) }.compact
 
-      scope = Reservation.all
+      scope = Reservation.operational
       scope = scope.where(tour_date: @tour_date) if @tour_date
       scope = scope.matching(@reference) if @reference.present?
       @reservation_count = scope.count
