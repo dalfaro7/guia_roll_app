@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000006) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -547,6 +547,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
     t.unique_constraint ["reservation_id", "incident_key"], name: "reservas_arc_incidents_reservation_id_incident_key_key"
   end
 
+  create_table "reservas_arc_knowledge_sources", force: :cascade do |t|
+    t.string "category", null: false
+    t.datetime "created_at", null: false
+    t.string "product"
+    t.string "title", null: false
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+    t.index ["url"], name: "index_reservas_arc_knowledge_sources_on_url", unique: true
+  end
+
+  create_table "reservas_arc_knowledge_versions", force: :cascade do |t|
+    t.datetime "approved_at"
+    t.bigint "approved_by_id"
+    t.text "content", null: false
+    t.string "content_digest", null: false
+    t.datetime "created_at", null: false
+    t.bigint "source_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["approved_by_id"], name: "index_reservas_arc_knowledge_versions_on_approved_by_id"
+    t.index ["source_id"], name: "index_reservas_arc_knowledge_versions_on_source_id"
+  end
+
   create_table "reservas_arc_lead_activities", force: :cascade do |t|
     t.bigint "actor_id", null: false
     t.jsonb "changeset", default: {}, null: false
@@ -577,6 +599,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
     t.text "body"
     t.datetime "created_at", null: false
     t.string "gmail_message_id"
+    t.jsonb "knowledge_version_ids", default: [], null: false
     t.bigint "lead_id", null: false
     t.string "recipient"
     t.datetime "sent_at"
@@ -1023,6 +1046,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000005) do
   add_foreign_key "office_overtimes", "office_employees"
   add_foreign_key "office_vacation_credits", "office_employees"
   add_foreign_key "reservas_arc_incidents", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_incidents_reservation_id_fkey"
+  add_foreign_key "reservas_arc_knowledge_versions", "reservas_arc_knowledge_sources", column: "source_id"
+  add_foreign_key "reservas_arc_knowledge_versions", "users", column: "approved_by_id"
   add_foreign_key "reservas_arc_lead_activities", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_lead_activities", "users", column: "actor_id"
   add_foreign_key "reservas_arc_lead_messages", "reservas_arc_leads", column: "lead_id"

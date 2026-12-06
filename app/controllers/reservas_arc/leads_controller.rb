@@ -23,6 +23,7 @@ module ReservasArc
       @activities = @lead.activities.includes(:actor).order(created_at: :desc, id: :desc).limit(30)
       @messages = @lead.messages.order(received_at: :desc, id: :desc).limit(30)
       @reply = @lead.replies.where.not(status: "sent").first
+      @draft_sources = KnowledgeVersion.includes(:source).where(id: @reply&.knowledge_version_ids || []).order(:id)
       @sent_replies = @lead.replies.where(status: "sent").includes(:actor).order(sent_at: :desc, id: :desc).limit(30)
     end
 
@@ -32,13 +33,17 @@ module ReservasArc
       end
 
       if params[:suggest] == "1"
-        suggestion = conversation.suggest(@lead.messages.order(received_at: :desc, id: :desc).limit(5),
-          language: params[:original_language].to_s.strip)
+        messages = @lead.messages.order(received_at: :desc, id: :desc).limit(5).to_a
+        sources = KnowledgeContext.for(lead: @lead, messages: messages)
+        suggestion = conversation.suggest(messages, language: params[:original_language].to_s.strip, sources: sources)
       end
       @lead.with_lock do
         reply = @lead.replies.where.not(status: "sent").first_or_initialize
         if reply.status == "draft"
-          reply.body = suggestion if suggestion
+          if suggestion
+            reply.body = suggestion
+            reply.knowledge_version_ids = sources.map { |item| item.fetch(:version).id }
+          end
           reply.save!
         end
       end

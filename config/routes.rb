@@ -3,6 +3,10 @@ Rails.application.routes.draw do
     resources :reservations, only: [:index, :show]
     post "gmail/authorize", to: "gmail_authorizations#create", as: :authorize_gmail
     get "gmail/callback", to: "gmail_authorizations#callback", as: :gmail_callback
+    resources :knowledge_sources, path: "base-de-conocimiento", only: [:index, :show, :create] do
+      post :refresh, on: :member
+      post :approve, on: :member
+    end
     resources :leads, except: :destroy do
       post :prepare_reply, on: :member
       post :send_reply, on: :member
