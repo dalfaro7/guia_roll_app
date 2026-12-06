@@ -82,7 +82,9 @@
           </div>
           <div class="roll-header__daily" role="group" aria-label="Operación diaria">
             <% daily_links = [["Programación de guías", work_days_path]] %>
-            <% daily_links << ["ReservasARC", reservas_arc_reservations_path] if current_user&.admin? %>
+            <% if current_user&.admin? %>
+              <% daily_links.concat([["ReservasARC", reservas_arc_reservations_path], ["CRM", reservas_arc_leads_path]]) %>
+            <% end %>
             <% if current_user&.admin? || current_user&.operador? || current_user&.contabilidad? %>
               <% daily_links << ["Reportes semanales", guide_assignments_path] %>
             <% end %>

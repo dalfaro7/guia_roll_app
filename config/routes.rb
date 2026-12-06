@@ -1,6 +1,7 @@
 Rails.application.routes.draw do
   namespace :reservas_arc, path: "reservasarc" do
     resources :reservations, only: [:index, :show]
+    resources :leads, except: :destroy
   end
 
   namespace :api do
