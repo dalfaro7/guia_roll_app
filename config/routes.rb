@@ -1,7 +1,10 @@
 Rails.application.routes.draw do
   namespace :reservas_arc, path: "reservasarc" do
     resources :reservations, only: [:index, :show]
-    resources :leads, except: :destroy
+    resources :leads, except: :destroy do
+      post :prepare_reply, on: :member
+      post :send_reply, on: :member
+    end
   end
 
   namespace :api do

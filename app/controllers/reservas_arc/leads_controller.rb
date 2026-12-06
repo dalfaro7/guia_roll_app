@@ -1,7 +1,7 @@
 module ReservasArc
   class LeadsController < ApplicationController
     before_action :require_admin!
-    before_action :set_lead, only: [:show, :edit, :update]
+    before_action :set_lead, only: [:show, :edit, :update, :prepare_reply, :send_reply]
     before_action :load_owners, only: [:new, :create, :edit, :update]
 
     def index
@@ -22,6 +22,55 @@ module ReservasArc
     def show
       @activities = @lead.activities.includes(:actor).order(created_at: :desc, id: :desc).limit(30)
       @messages = @lead.messages.order(received_at: :desc, id: :desc).limit(30)
+      @reply = @lead.replies.where.not(status: "sent").first
+      @sent_replies = @lead.replies.where(status: "sent").includes(:actor).order(sent_at: :desc, id: :desc).limit(30)
+    end
+
+    def prepare_reply
+      unless @lead.messages.exists?
+        return redirect_to reservas_arc_lead_path(@lead), alert: "Este lead no tiene un hilo de Gmail."
+      end
+
+      suggestion = conversation.suggest(@lead.messages.order(received_at: :desc, id: :desc).limit(5)) if params[:suggest] == "1"
+      @lead.with_lock do
+        reply = @lead.replies.where.not(status: "sent").first_or_initialize
+        if reply.status == "draft"
+          reply.body = suggestion if suggestion
+          reply.save!
+        end
+      end
+      redirect_to reservas_arc_lead_path(@lead, anchor: "conversation")
+    rescue LeadConversation::Error
+      redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"), alert: "No se pudo generar el borrador."
+    end
+
+    def send_reply
+      reply = @lead.replies.find(params[:reply_id])
+      return reply_status(reply) unless reply.status == "draft"
+
+      body = params[:gmail_reply_body].to_s.strip
+      unless body.present? && body.length <= 10_000
+        return redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"), alert: "Escribe una respuesta de hasta 10 000 caracteres."
+      end
+
+      source = @lead.messages.order(received_at: :desc, id: :desc).first
+      recipient, payload = conversation.prepare(@lead, source, body)
+      claimed = reply.with_lock do
+        next false unless reply.status == "draft"
+        reply.update!(status: "sending", body: body, recipient: recipient, actor: current_user)
+      end
+      return reply_status(reply) unless claimed
+
+      gmail_id = conversation.deliver(payload)
+      reply.update!(status: "sent", gmail_message_id: gmail_id, sent_at: Time.current)
+      reply_status(reply)
+    rescue LeadConversation::Error
+      if claimed
+        reply.update!(status: "uncertain")
+        reply_status(reply)
+      else
+        redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"), alert: "Gmail no pudo verificar el buzón, el hilo o el destinatario. La respuesta sigue en borrador."
+      end
     end
 
     def new
@@ -45,6 +94,19 @@ module ReservasArc
     end
 
     private
+
+    def conversation
+      @conversation ||= LeadConversation.new
+    end
+
+    def reply_status(reply)
+      path = reservas_arc_lead_path(@lead, anchor: "conversation")
+      if reply.status == "sent"
+        redirect_to path, notice: "Respuesta guardada en el hilo de Gmail."
+      else
+        redirect_to path, alert: "El envío está en curso o Gmail no lo confirmó. Comprueba el hilo antes de reenviar."
+      end
+    end
 
     def set_lead
       @lead = Lead.find(params[:id])
