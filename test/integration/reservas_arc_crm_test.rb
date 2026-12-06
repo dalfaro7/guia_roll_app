@@ -1,4 +1,5 @@
 require "test_helper"
+require_relative "../../db/migrate/20261206000009_simplify_reservas_arc_lead_stages"
 
 class ReservasArcCrmTest < ActionDispatch::IntegrationTest
   test "admin can capture, filter and follow up a lead with a timeline" do
@@ -12,19 +13,46 @@ class ReservasArcCrmTest < ActionDispatch::IntegrationTest
     lead = ReservasArc::Lead.find_by!(name: "Consulta Balsa")
     assert_redirected_to reservas_arc_lead_path(lead)
 
-    patch reservas_arc_lead_path(lead), params: { lead: { stage: "follow_up",
+    patch reservas_arc_lead_path(lead), params: { lead: { stage: "in_progress",
       follow_up_at: "2026-12-07T09:30", lock_version: lead.lock_version }, activity_note: "Enviar cotización" }
     assert_redirected_to reservas_arc_lead_path(lead)
-    assert_equal "follow_up", lead.reload.stage
+    assert_equal "in_progress", lead.reload.stage
+    assert_equal "2026-12-07 09:30", lead.follow_up_at.strftime("%Y-%m-%d %H:%M")
     assert_equal 2, lead.activities.count
     get reservas_arc_lead_path(lead)
     assert_select "article", text: /Enviar cotización/
 
-    get reservas_arc_leads_path, params: { channel: "website", stage: "follow_up" }
+    get reservas_arc_leads_path, params: { channel: "website", stage: "in_progress" }
     assert_response :success
     assert_select "tbody a", text: "Consulta Balsa"
     get reservas_arc_leads_path, params: { stage: "new" }
     assert_select "tbody a", text: "Consulta Balsa", count: 0
+  end
+
+  test "the migration preserves follow-up dates and historic stage entries" do
+    admin = User.create!(name: "CRM Migration Admin", email: "crm-migration@example.test", password: "test-password-32", role: :admin)
+    follow_up = Time.zone.parse("2026-12-07 09:30")
+    lead = ReservasArc::Lead.create!(name: "Lead migrado", channel: "email", follow_up_at: follow_up)
+    lead.update_columns(stage: "follow_up")
+    historic = lead.activities.create!(actor: admin, changeset: { stage: ["new", "follow_up"] })
+    replied = ReservasArc::Lead.create!(name: "Lead con respuesta", channel: "email")
+    replied.replies.create!(status: "sent", sent_at: 1.hour.ago, gmail_message_id: "abc")
+    reset = ReservasArc::Lead.create!(name: "Lead reabierto", channel: "email")
+    reset.replies.create!(status: "sent", sent_at: 1.hour.ago, gmail_message_id: "def")
+    reset.activities.create!(actor: admin, changeset: { stage: ["quoted", "new"] })
+
+    migration = SimplifyReservasArcLeadStages.new
+    migration.suppress_messages { migration.up }
+
+    assert_equal "in_progress", lead.reload.stage
+    assert_equal follow_up, lead.follow_up_at
+    assert_equal ["new", "follow_up"], historic.reload.changeset.fetch("stage")
+    assert_equal ["follow_up", "in_progress"], lead.activities.order(:id).last.changeset.fetch("stage")
+    assert_equal "in_progress", replied.reload.stage
+    assert_equal "new", reset.reload.stage
+    sign_in admin
+    get reservas_arc_lead_path(lead)
+    assert_select "article", text: /Seguimiento → En atención y seguimiento/
   end
 
   test "conversion requires a confirmed reservation and operator cannot access CRM" do
@@ -36,6 +64,11 @@ class ReservasArcCrmTest < ActionDispatch::IntegrationTest
     assert_equal "new", lead.reload.stage
 
     reservation = ReservasArc::Reservation.create!(channel: "PEEK", reference: "CRM-TEST", commercial_status: "confirmed")
+    unconfirmed = ReservasArc::Reservation.create!(channel: "PEEK", reference: "CRM-UNCONFIRMED", commercial_status: "modified")
+    patch reservas_arc_lead_path(lead), params: { lead: { stage: "converted", reservation_id: unconfirmed.id,
+      lock_version: lead.lock_version } }
+    assert_response :unprocessable_entity
+    assert_equal "new", lead.reload.stage
     patch reservas_arc_lead_path(lead), params: { lead: { stage: "converted", reservation_id: reservation.id,
       lock_version: lead.lock_version } }
     assert_redirected_to reservas_arc_lead_path(lead)
