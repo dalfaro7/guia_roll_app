@@ -89,11 +89,7 @@ module ReservasArc
       raise Error unless self.class.gmail_ready? && source && source.mailbox == MAILBOX &&
         lead.gmail_mailbox == MAILBOX && source.thread_id == lead.gmail_thread_id
 
-      @token = request(GOOGLE_TOKEN, method: :post, form: {
-        grant_type: "refresh_token", client_id: ENV.fetch(OAUTH_KEYS[0]),
-        client_secret: ENV.fetch(OAUTH_KEYS[1]), refresh_token: self.class.refresh_token
-      }).fetch("access_token")
-      verify_mailbox!(@token)
+      @token = gmail_access_token!
 
       parent = request("#{GMAIL}/messages/#{source.message_id}?format=metadata", token: @token)
       raise Error unless parent["threadId"] == source.thread_id
@@ -134,7 +130,54 @@ module ReservasArc
       response.fetch("id")
     end
 
+    def sent_messages(lead)
+      thread_id = lead.gmail_thread_id.to_s
+      raise Error unless lead.gmail_mailbox == MAILBOX && /\A[0-9a-f]{1,64}\z/.match?(thread_id) &&
+        URI::MailTo::EMAIL_REGEXP.match?(lead.email.to_s)
+
+      token = gmail_access_token!
+      query = URI.encode_www_form([["format", "metadata"], ["metadataHeaders", "From"],
+        ["metadataHeaders", "To"], ["metadataHeaders", "Subject"]])
+      thread = request("#{GMAIL}/threads/#{thread_id}?#{query}", token: token)
+      raise Error unless thread["id"] == thread_id
+
+      thread.fetch("messages").filter_map do |message|
+        next unless message["threadId"] == thread_id && Array(message["labelIds"]).include?("SENT")
+
+        message_id = message.fetch("id")
+        next unless /\A[0-9a-f]{1,64}\z/.match?(message_id)
+
+        headers = message.fetch("payload").fetch("headers").to_h do |header|
+          [header.fetch("name").downcase, header.fetch("value")]
+        end
+        from = Mail::Address.new(headers.fetch("from")).address
+        recipients = Mail::AddressList.new(headers.fetch("to")).addresses.map(&:address)
+        next unless from.to_s.casecmp?(MAILBOX) && recipients.any? { |email| email.to_s.casecmp?(lead.email) }
+
+        timestamp = Integer(message.fetch("internalDate"), 10)
+        { gmail_message_id: message_id, gmail_subject: headers["subject"].to_s.first(500),
+          recipient: lead.email, sent_at: Time.at(Rational(timestamp, 1000)), status: "sent" }
+      rescue KeyError, ArgumentError, Mail::Field::ParseError
+        next
+      end
+    rescue KeyError
+      raise Error
+    end
+
     private
+
+    def gmail_access_token!
+      raise Error unless self.class.gmail_ready?
+
+      token = request(GOOGLE_TOKEN, method: :post, form: {
+        grant_type: "refresh_token", client_id: ENV.fetch(OAUTH_KEYS[0]),
+        client_secret: ENV.fetch(OAUTH_KEYS[1]), refresh_token: self.class.refresh_token
+      }).fetch("access_token")
+      verify_mailbox!(token)
+      token
+    rescue KeyError
+      raise Error
+    end
 
     def verify_mailbox!(token)
       profile = request("#{GMAIL}/profile", token: token)

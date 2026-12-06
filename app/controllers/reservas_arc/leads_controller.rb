@@ -1,7 +1,7 @@
 module ReservasArc
   class LeadsController < ApplicationController
     before_action :require_admin!
-    before_action :set_lead, only: [:show, :edit, :update, :prepare_reply, :send_reply]
+    before_action :set_lead, only: [:show, :edit, :update, :prepare_reply, :send_reply, :sync_gmail]
     before_action :load_owners, only: [:new, :create, :edit, :update]
 
     def index
@@ -63,8 +63,8 @@ module ReservasArc
 
       source = @lead.messages.order(received_at: :desc, id: :desc).first
       recipient, payload = conversation.prepare(@lead, source, body)
-      claimed = reply.with_lock do
-        next false unless reply.status == "draft"
+      claimed = @lead.with_lock do
+        next false unless reply.reload.status == "draft"
         reply.update!(status: "sending", body: body, recipient: recipient, actor: current_user)
       end
       return reply_status(reply) unless claimed
@@ -79,6 +79,30 @@ module ReservasArc
       else
         redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"), alert: "Gmail no pudo verificar el buzón, el hilo o el destinatario. La respuesta sigue en borrador."
       end
+    end
+
+    def sync_gmail
+      messages = conversation.sent_messages(@lead)
+      imported = @lead.with_lock do
+        next if @lead.replies.where(status: %w[sending uncertain]).exists?
+
+        registered = @lead.replies.where(gmail_message_id: messages.pluck(:gmail_message_id)).pluck(:gmail_message_id).to_set
+        messages.count do |message|
+          next false unless registered.add?(message.fetch(:gmail_message_id))
+
+          @lead.replies.create!(message)
+        end
+      end
+      path = reservas_arc_lead_path(@lead, anchor: "conversation")
+      if imported.nil?
+        redirect_to path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo antes de sincronizar."
+      else
+        notice = imported.zero? ? "La conversación ya está al día." : "Respuestas incorporadas desde Gmail: #{imported}."
+        redirect_to path, notice: notice, status: :see_other
+      end
+    rescue LeadConversation::Error
+      redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"),
+        alert: "No se pudo verificar el hilo de Gmail.", status: :see_other
     end
 
     def new

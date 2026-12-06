@@ -53,6 +53,26 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_equal "Respuesta de prueba", draft.reload.body
   end
 
+  test "sync imports a direct Gmail response once without counting the original or another recipient" do
+    sign_in @admin
+    @lead.replies.create!(status: "sent", gmail_message_id: "def", sent_at: Time.current, actor: @admin)
+    sends = []
+    with_gmail(sends) do
+      2.times do
+        post sync_gmail_reservas_arc_lead_path(@lead)
+        assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
+      end
+    end
+    external = @lead.replies.find_by!(gmail_message_id: "bcd")
+    assert_equal "Re: Prueba interna", external.gmail_subject
+    assert_equal @lead.email, external.recipient
+    assert_nil external.actor_id
+    assert_equal 2, @lead.replies.count
+    assert_empty sends
+    get reservas_arc_lead_path(@lead)
+    assert_select "#conversation article", text: /Enviado desde Gmail/
+  end
+
   test "AI writes an editable draft without sending a message" do
     sign_in @admin
     source = ReservasArc::KnowledgeSource.create!(title: "Consulta de prueba", category: "faq",
@@ -141,6 +161,14 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
         sends << json
         raise ReservasArc::LeadConversation::Error if timeout
         { "id" => "def", "threadId" => "abc" }
+      when /\/threads\/abc\?format=metadata/
+        messages = [["abc", "arenalrafting@gmail.com"], ["bcd", "reservas-interno@example.test"],
+          ["def", "reservas-interno@example.test"], ["f00", "other@example.test"]].map do |id, to|
+          { "id" => id, "threadId" => "abc", "labelIds" => ["SENT"], "internalDate" => "1796501333000",
+            "payload" => { "headers" => [{ "name" => "From", "value" => "ARC <arenalrafting@gmail.com>" },
+              { "name" => "To", "value" => to }, { "name" => "Subject", "value" => "Re: Prueba interna" }] } }
+        end
+        { "id" => "abc", "messages" => messages }
       else
         raise "Unexpected endpoint in test"
       end

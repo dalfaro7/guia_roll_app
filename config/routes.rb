@@ -10,6 +10,7 @@ Rails.application.routes.draw do
     resources :leads, except: :destroy do
       post :prepare_reply, on: :member
       post :send_reply, on: :member
+      post :sync_gmail, on: :member
     end
   end
 
