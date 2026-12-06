@@ -18,7 +18,9 @@ module ReservasArc
     def fetch(url)
       uri = self.class.uri!(url)
       document = Nokogiri::HTML5(read_html(uri))
-      main = document.css("#page > .elementor").find { |container| container.at_css("h1") } ||
+      wordpress_id = document.at_css("body")&.[]("class").to_s[/\b(?:page-id-|postid-)(\d+)\b/, 1]
+      main = document.at_css("#page > [data-elementor-id='#{wordpress_id}']") ||
+        document.css("#page > .elementor").find { |container| container.at_css("h1") } ||
         document.at_css(".entry-content, main, [role='main'], [data-elementor-type='wp-page'], [data-elementor-type='wp-post'], article")
       raise Error, "La página no contiene un área de contenido identificable." unless main
 
