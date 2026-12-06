@@ -31,7 +31,10 @@ module ReservasArc
         return redirect_to reservas_arc_lead_path(@lead), alert: "Este lead no tiene un hilo de Gmail."
       end
 
-      suggestion = conversation.suggest(@lead.messages.order(received_at: :desc, id: :desc).limit(5)) if params[:suggest] == "1"
+      if params[:suggest] == "1"
+        suggestion = conversation.suggest(@lead.messages.order(received_at: :desc, id: :desc).limit(5),
+          language: params[:original_language].to_s.strip)
+      end
       @lead.with_lock do
         reply = @lead.replies.where.not(status: "sent").first_or_initialize
         if reply.status == "draft"

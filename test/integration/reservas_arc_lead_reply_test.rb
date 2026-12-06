@@ -64,16 +64,20 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     requests = []
     gateway_class.define_method(:request) do |url, json: nil, **|
       requests << [url, json]
-      { "output" => [{ "content" => [{ "type" => "output_text", "text" => "Gracias por tu consulta." }] }] }
+      { "output" => [{ "content" => [{ "type" => "output_text", "text" => "Thank you for your inquiry." }] }] }
     end
 
     post prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1" }
+    assert_empty requests
+    assert_empty @lead.replies
+    post prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1", original_language: "Inglés" }
     assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
-    assert_equal "Gracias por tu consulta.", @lead.replies.find_by!(status: "draft").body
+    assert_equal "Thank you for your inquiry.", @lead.replies.find_by!(status: "draft").body
     assert_equal ["https://api.openai.com/v1/responses"], requests.map(&:first)
     assert_equal false, requests.first.last[:store]
     get reservas_arc_lead_path(@lead)
-    assert_select "textarea[name='gmail_reply_body']", text: "Gracias por tu consulta."
+    assert_includes requests.first.last.fetch(:instructions), "Inglés"
+    assert_select "textarea[name='gmail_reply_body']", text: "Thank you for your inquiry."
   ensure
     gateway_class.define_method(:request, original)
     gateway_class.send(:private, :request)
