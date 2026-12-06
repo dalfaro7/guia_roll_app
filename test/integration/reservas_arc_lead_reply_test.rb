@@ -1,0 +1,116 @@
+require "test_helper"
+
+class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
+  setup do
+    @admin = User.create!(name: "CRM Admin", email: "admin-reply@example.test", password: "test-password-32", role: :admin)
+    @lead = ReservasArc::Lead.create!(name: "Consulta interna", channel: "email", email: "reservas-interno@example.test",
+      gmail_mailbox: "arenalrafting@gmail.com", gmail_thread_id: "abc")
+    @lead.messages.create!(mailbox: @lead.gmail_mailbox, thread_id: "abc", message_id: "abc",
+      subject: "Prueba interna", summary: "Consulta de prueba", received_at: Time.current)
+  end
+
+  test "two requests for a reply make one Gmail send and one conversation entry" do
+    sign_in @admin
+    post prepare_reply_reservas_arc_lead_path(@lead)
+    draft = @lead.replies.find_by!(status: "draft")
+    sends = []
+    with_gmail(sends) do
+      2.times do
+        post send_reply_reservas_arc_lead_path(@lead), params: { reply_id: draft.id, gmail_reply_body: "Respuesta de prueba" }
+        assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
+      end
+    end
+
+    assert_equal 1, sends.length
+    assert_equal "abc", sends.first.fetch(:threadId)
+    email = Mail.read_from_string(Base64.urlsafe_decode64(sends.first.fetch(:raw)))
+    assert_equal [@lead.email], email.to
+    assert_equal "Prueba interna", email.subject
+    assert_equal "parent@example.test", email.in_reply_to
+    assert_equal "parent@example.test", email.references
+    assert_equal ["sent", "def", @admin.id], draft.reload.attributes.values_at("status", "gmail_message_id", "actor_id")
+    assert_equal 1, @lead.replies.count
+    get reservas_arc_lead_path(@lead)
+    assert_select "#conversation article", count: 2
+  end
+
+  test "operator cannot send and an unconfirmed call remains blocked" do
+    draft = @lead.replies.create!
+    operator = User.create!(name: "Operador", email: "operator-reply@example.test", password: "test-password-32", role: :operador)
+    sign_in operator
+    post send_reply_reservas_arc_lead_path(@lead), params: { reply_id: draft.id, gmail_reply_body: "Respuesta de prueba" }
+    assert_redirected_to root_path
+    assert_equal "draft", draft.reload.status
+
+    sign_in @admin
+    sends = []
+    with_gmail(sends, timeout: true) do
+      post send_reply_reservas_arc_lead_path(@lead), params: { reply_id: draft.id, gmail_reply_body: "Respuesta de prueba" }
+      assert_equal "uncertain", draft.reload.status
+      post send_reply_reservas_arc_lead_path(@lead), params: { reply_id: draft.id, gmail_reply_body: "Otro intento" }
+    end
+    assert_equal 1, sends.length
+    assert_equal "Respuesta de prueba", draft.reload.body
+  end
+
+  test "AI writes an editable draft without sending a message" do
+    sign_in @admin
+    gateway_class = ReservasArc::LeadConversation
+    original = gateway_class.instance_method(:request)
+    model = ENV["RESERVAS_ARC_OPENAI_MODEL"]
+    api_key = ENV["RESERVAS_ARC_OPENAI_API_KEY"]
+    ENV["RESERVAS_ARC_OPENAI_MODEL"] = "local-test"
+    ENV["RESERVAS_ARC_OPENAI_API_KEY"] = "local-test"
+    requests = []
+    gateway_class.define_method(:request) do |url, json: nil, **|
+      requests << [url, json]
+      { "output" => [{ "content" => [{ "type" => "output_text", "text" => "Gracias por tu consulta." }] }] }
+    end
+
+    post prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1" }
+    assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
+    assert_equal "Gracias por tu consulta.", @lead.replies.find_by!(status: "draft").body
+    assert_equal ["https://api.openai.com/v1/responses"], requests.map(&:first)
+    assert_equal false, requests.first.last[:store]
+    get reservas_arc_lead_path(@lead)
+    assert_select "textarea[name='gmail_reply_body']", text: "Gracias por tu consulta."
+  ensure
+    gateway_class.define_method(:request, original)
+    gateway_class.send(:private, :request)
+    ENV["RESERVAS_ARC_OPENAI_MODEL"] = model
+    ENV["RESERVAS_ARC_OPENAI_API_KEY"] = api_key
+  end
+
+  private
+
+  def with_gmail(sends, timeout: false)
+    gateway_class = ReservasArc::LeadConversation
+    original = gateway_class.instance_method(:request)
+    keys = gateway_class::OAUTH_KEYS
+    prior = ENV.to_h.slice(*keys)
+    keys.each { |key| ENV[key] = "local-test" }
+    gateway_class.define_method(:request) do |url, json: nil, **|
+      case url
+      when "https://oauth2.googleapis.com/token"
+        { "access_token" => "local-test" }
+      when /\/profile\z/
+        { "emailAddress" => "arenalrafting@gmail.com" }
+      when /\/messages\/abc\?format=metadata\z/
+        headers = { "Message-ID" => "<parent@example.test>", "Subject" => "Prueba interna",
+          "From" => "reservas-interno@example.test" }.map { |name, value| { "name" => name, "value" => value } }
+        { "threadId" => "abc", "payload" => { "headers" => headers } }
+      when /\/messages\/send\z/
+        sends << json
+        raise ReservasArc::LeadConversation::Error if timeout
+        { "id" => "def", "threadId" => "abc" }
+      else
+        raise "Unexpected endpoint in test"
+      end
+    end
+    yield
+  ensure
+    gateway_class.define_method(:request, original)
+    gateway_class.send(:private, :request)
+    keys.each { |key| ENV[key] = prior[key] }
+  end
+end

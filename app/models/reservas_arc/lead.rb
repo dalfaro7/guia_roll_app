@@ -17,6 +17,7 @@ module ReservasArc
     has_many :activities, class_name: "ReservasArc::LeadActivity", dependent: :restrict_with_error
 
     has_many :messages, class_name: "ReservasArc::LeadMessage", dependent: :restrict_with_error
+    has_many :replies, class_name: "ReservasArc::LeadReply", dependent: :restrict_with_error
 
     validates :name, presence: true
     validates :channel, inclusion: { in: CHANNELS.keys }

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000004) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -564,6 +564,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
     t.index ["mailbox", "message_id"], name: "idx_arc_lead_messages_gmail_id", unique: true
   end
 
+  create_table "reservas_arc_lead_replies", force: :cascade do |t|
+    t.bigint "actor_id"
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.string "gmail_message_id"
+    t.bigint "lead_id", null: false
+    t.string "recipient"
+    t.datetime "sent_at"
+    t.string "status", default: "draft", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_reservas_arc_lead_replies_on_actor_id"
+    t.index ["lead_id"], name: "index_reservas_arc_lead_replies_on_lead_id"
+    t.index ["lead_id"], name: "index_reservas_arc_lead_replies_on_open_lead", unique: true, where: "((status)::text <> 'sent'::text)"
+  end
+
   create_table "reservas_arc_leads", force: :cascade do |t|
     t.string "channel", null: false
     t.datetime "created_at", null: false
@@ -1003,6 +1018,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
   add_foreign_key "reservas_arc_lead_activities", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_lead_activities", "users", column: "actor_id"
   add_foreign_key "reservas_arc_lead_messages", "reservas_arc_leads", column: "lead_id"
+  add_foreign_key "reservas_arc_lead_replies", "reservas_arc_leads", column: "lead_id"
+  add_foreign_key "reservas_arc_lead_replies", "users", column: "actor_id"
   add_foreign_key "reservas_arc_leads", "reservas_arc_reservations", column: "reservation_id"
   add_foreign_key "reservas_arc_leads", "users", column: "owner_id"
   add_foreign_key "reservas_arc_processed_emails", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_processed_emails_reservation_id_fkey"
