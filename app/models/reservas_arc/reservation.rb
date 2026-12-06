@@ -2,6 +2,8 @@ module ReservasArc
   class Reservation < ApplicationRecord
     self.table_name = "reservas_arc_reservations"
 
+    scope :operational, -> { where.not(reference: "TEST-MCP-4691309982") }
+
     has_many :events, class_name: "ReservasArc::ReservationEvent", dependent: :restrict_with_exception
 
     validates :channel, inclusion: { in: %w[PEEK VIATOR GYG] }

@@ -3,7 +3,7 @@ module Api
     module V1
       class ReservationsController < BaseController
         def index
-          scope = reservations_with_product.order(:id)
+          scope = reservations_with_product.operational.order(:id)
           if params[:channel].present?
             channel = params[:channel]
             reference = params.require(:reference)
