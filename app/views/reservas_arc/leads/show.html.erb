@@ -47,7 +47,14 @@
             <%= button_to "Redactar respuesta", prepare_reply_reservas_arc_lead_path(@lead), class: "btn btn-outline-primary" %>
           <% end %>
           <% if ReservasArc::LeadConversation.ai_ready? %>
-            <%= button_to "Sugerir borrador con IA", prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1" }, class: "btn btn-outline-secondary" %>
+            <%= form_with url: prepare_reply_reservas_arc_lead_path(@lead), class: "d-flex flex-wrap align-items-end gap-2" do |form| %>
+              <%= form.hidden_field :suggest, value: "1" %>
+              <div>
+                <%= form.label :original_language, "Idioma del correo original", class: "form-label mb-1" %>
+                <%= form.text_field :original_language, required: true, maxlength: 40, class: "form-control", placeholder: "Inglés" %>
+              </div>
+              <%= form.submit "Sugerir borrador con IA", class: "btn btn-outline-secondary" %>
+            <% end %>
           <% end %>
         </div>
         <% unless ReservasArc::LeadConversation.ai_ready? %>
