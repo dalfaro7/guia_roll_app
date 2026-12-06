@@ -64,21 +64,45 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     requests = []
     gateway_class.define_method(:request) do |url, json: nil, **|
       requests << [url, json]
-      { "output" => [{ "content" => [{ "type" => "output_text", "text" => "Gracias por tu consulta." }] }] }
+      { "output" => [{ "content" => [{ "type" => "output_text", "text" => "Thank you for your inquiry." }] }] }
     end
 
     post prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1" }
+    assert_empty requests
+    assert_empty @lead.replies
+    post prepare_reply_reservas_arc_lead_path(@lead), params: { suggest: "1", original_language: "Inglés" }
     assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
-    assert_equal "Gracias por tu consulta.", @lead.replies.find_by!(status: "draft").body
+    assert_equal "Thank you for your inquiry.", @lead.replies.find_by!(status: "draft").body
     assert_equal ["https://api.openai.com/v1/responses"], requests.map(&:first)
     assert_equal false, requests.first.last[:store]
     get reservas_arc_lead_path(@lead)
-    assert_select "textarea[name='gmail_reply_body']", text: "Gracias por tu consulta."
+    assert_includes requests.first.last.fetch(:instructions), "Inglés"
+    assert_select "textarea[name='gmail_reply_body']", text: "Thank you for your inquiry."
   ensure
     gateway_class.define_method(:request, original)
     gateway_class.send(:private, :request)
     ENV["RESERVAS_ARC_OPENAI_MODEL"] = model
     ENV["RESERVAS_ARC_OPENAI_API_KEY"] = api_key
+  end
+
+  test "OAuth uses PKCE and stores the token only after verified consent for the work mailbox" do
+    sign_in @admin
+    with_gmail([]) do
+      post reservas_arc_authorize_gmail_path
+      assert_response :redirect
+      uri = URI(response.location)
+      query = URI.decode_www_form(uri.query).to_h
+      assert_equal "accounts.google.com", uri.host
+      assert_equal "S256", query["code_challenge_method"]
+      assert_equal ReservasArc::LeadConversation::REDIRECT_URI, query["redirect_uri"]
+      get reservas_arc_gmail_callback_path, params: { state: query["state"], code: "local-test-code" }
+      assert_redirected_to reservas_arc_leads_path
+      record = ReservasArc::GmailAuthorization.find_by!(client_id: "local-test")
+      assert_equal "local-refresh", ReservasArc::LeadConversation.refresh_token
+      refute_includes record.encrypted_refresh_token, "local-refresh"
+      get reservas_arc_gmail_callback_path, params: { state: query["state"], code: "local-test-code" }
+      assert_match(/vencida/, flash[:alert])
+    end
   end
 
   private
@@ -89,10 +113,15 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     keys = gateway_class::OAUTH_KEYS
     prior = ENV.to_h.slice(*keys)
     keys.each { |key| ENV[key] = "local-test" }
-    gateway_class.define_method(:request) do |url, json: nil, **|
+    gateway_class.define_method(:request) do |url, json: nil, form: nil, **|
       case url
       when "https://oauth2.googleapis.com/token"
-        { "access_token" => "local-test" }
+        result = { "access_token" => "local-test" }
+        if form[:grant_type] == "authorization_code"
+          raise "Missing PKCE verifier" if form[:code_verifier].blank?
+          result.merge!("refresh_token" => "local-refresh", "scope" => ReservasArc::LeadConversation::GMAIL_SCOPES.join(" "))
+        end
+        result
       when /\/profile\z/
         { "emailAddress" => "arenalrafting@gmail.com" }
       when /\/messages\/abc\?format=metadata\z/
