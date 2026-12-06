@@ -8,9 +8,11 @@ module ReservasArc
     GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me"
     GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
     REDIRECT_URI = "https://guia-roll-app.onrender.com/reservasarc/gmail/callback"
-    GMAIL_SCOPES = %w[https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/gmail.send].freeze
+    GMAIL_SCOPES = %w[https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send].freeze
+    MAX_IMPORTED_BODY_LENGTH = 100_000
     OAUTH_KEYS = %w[RESERVAS_ARC_GMAIL_CLIENT_ID RESERVAS_ARC_GMAIL_CLIENT_SECRET RESERVAS_ARC_GMAIL_REFRESH_TOKEN].freeze
     class Error < StandardError; end
+    class AccessDenied < Error; end
 
     def self.gmail_ready?
       gmail_client_ready? && refresh_token.present?
@@ -136,9 +138,7 @@ module ReservasArc
         URI::MailTo::EMAIL_REGEXP.match?(lead.email.to_s)
 
       token = gmail_access_token!
-      query = URI.encode_www_form([["format", "metadata"], ["metadataHeaders", "From"],
-        ["metadataHeaders", "To"], ["metadataHeaders", "Subject"]])
-      thread = request("#{GMAIL}/threads/#{thread_id}?#{query}", token: token)
+      thread = gmail_thread(thread_id, token)
       raise Error unless thread["id"] == thread_id
 
       thread.fetch("messages").filter_map do |message|
@@ -147,7 +147,8 @@ module ReservasArc
         message_id = message.fetch("id")
         next unless /\A[0-9a-f]{1,64}\z/.match?(message_id)
 
-        headers = message.fetch("payload").fetch("headers").to_h do |header|
+        payload = message.fetch("payload")
+        headers = payload.fetch("headers").to_h do |header|
           [header.fetch("name").downcase, header.fetch("value")]
         end
         from = Mail::Address.new(headers.fetch("from")).address
@@ -155,8 +156,10 @@ module ReservasArc
         next unless from.to_s.casecmp?(MAILBOX) && recipients.any? { |email| email.to_s.casecmp?(lead.email) }
 
         timestamp = Integer(message.fetch("internalDate"), 10)
+        body = gmail_body(payload)
         { gmail_message_id: message_id, gmail_subject: headers["subject"].to_s.first(500),
-          recipient: lead.email, sent_at: Time.at(Rational(timestamp, 1000)), status: "sent" }
+          recipient: lead.email, sent_at: Time.at(Rational(timestamp, 1000)), status: "sent",
+          body: body&.first(MAX_IMPORTED_BODY_LENGTH), gmail_body_truncated: body.to_s.length > MAX_IMPORTED_BODY_LENGTH }
       rescue KeyError, ArgumentError, Mail::Field::ParseError
         next
       end
@@ -165,6 +168,50 @@ module ReservasArc
     end
 
     private
+
+    def gmail_thread(thread_id, token)
+      request("#{GMAIL}/threads/#{thread_id}?format=full", token: token)
+    rescue AccessDenied
+      query = URI.encode_www_form([["format", "metadata"], ["metadataHeaders", "From"],
+        ["metadataHeaders", "To"], ["metadataHeaders", "Subject"]])
+      request("#{GMAIL}/threads/#{thread_id}?#{query}", token: token)
+    end
+
+    def gmail_body(payload)
+      parts = gmail_text_parts(payload)
+      plain = parts.select { |part| part["mimeType"] == "text/plain" }.filter_map { |part| decode_gmail_body(part) }
+      return plain.join("\n\n") if plain.any?
+
+      html = parts.select { |part| part["mimeType"] == "text/html" }.filter_map { |part| decode_gmail_body(part) }
+      html.filter_map do |content|
+        fragment = Nokogiri::HTML5.fragment(content)
+        fragment.css("script, style, iframe, noscript").remove
+        fragment.css("br").each { |node| node.replace(Nokogiri::XML::Text.new("\n", fragment.document)) }
+        fragment.css("p, div, li, blockquote").each { |node| node.add_next_sibling(Nokogiri::XML::Text.new("\n", fragment.document)) }
+        fragment.text.strip.presence
+      end.join("\n\n").presence
+    end
+
+    def gmail_text_parts(part)
+      attachment = Array(part["headers"]).any? do |header|
+        header["name"].to_s.casecmp?("Content-Disposition") && header["value"].to_s.match?(/\Aattachment\b/i)
+      end
+      return [] if part["filename"].present? || attachment
+
+      return [part] if %w[text/plain text/html].include?(part["mimeType"])
+      return [] unless part["mimeType"].to_s.start_with?("multipart/")
+
+      Array(part["parts"]).flat_map { |child| gmail_text_parts(child) }
+    end
+
+    def decode_gmail_body(part)
+      data = part.dig("body", "data")
+      return if data.blank?
+
+      Base64.urlsafe_decode64(data).force_encoding(Encoding::UTF_8).scrub.delete("\u0000").strip.presence
+    rescue ArgumentError
+      nil
+    end
 
     def gmail_access_token!
       raise Error unless self.class.gmail_ready?
@@ -196,6 +243,7 @@ module ReservasArc
       end
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 20,
         write_timeout: 10, max_retries: 0) { |http| http.request(http_request) }
+      raise AccessDenied if response.is_a?(Net::HTTPForbidden)
       raise Error unless response.is_a?(Net::HTTPSuccess)
       JSON.parse(response.body)
     rescue IOError, SystemCallError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError, JSON::ParserError
