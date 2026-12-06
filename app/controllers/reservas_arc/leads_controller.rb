@@ -86,18 +86,24 @@ module ReservasArc
       imported = @lead.with_lock do
         next if @lead.replies.where(status: %w[sending uncertain]).exists?
 
-        registered = @lead.replies.where(gmail_message_id: messages.pluck(:gmail_message_id)).pluck(:gmail_message_id).to_set
+        registered = @lead.replies.where(gmail_message_id: messages.pluck(:gmail_message_id)).index_by(&:gmail_message_id)
         messages.count do |message|
-          next false unless registered.add?(message.fetch(:gmail_message_id))
+          gmail_id = message.fetch(:gmail_message_id)
+          existing = registered[gmail_id]
+          if existing
+            next false unless existing.imported_from_gmail? && existing.body.blank? && message[:body].present?
 
-          @lead.replies.create!(message)
+            existing.update!(body: message[:body], gmail_body_truncated: message[:gmail_body_truncated])
+          else
+            registered[gmail_id] = @lead.replies.create!(message)
+          end
         end
       end
       path = reservas_arc_lead_path(@lead, anchor: "conversation")
       if imported.nil?
         redirect_to path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo antes de sincronizar."
       else
-        notice = imported.zero? ? "La conversación ya está al día." : "Respuestas incorporadas desde Gmail: #{imported}."
+        notice = imported.zero? ? "La conversación ya está al día." : "Respuestas actualizadas desde Gmail: #{imported}."
         redirect_to path, notice: notice, status: :see_other
       end
     rescue LeadConversation::Error

@@ -35,10 +35,11 @@
           <article class="border-top py-3">
             <p class="fw-semibold mb-1">Enviado a <%= entry.recipient %></p>
             <p class="small text-body-secondary mb-1"><%= entry.actor&.name || "Enviado desde Gmail" %> · <%= entry.sent_at.strftime("%d/%m/%Y %H:%M") %> CR</p>
+            <% if entry.gmail_subject.present? %><p class="mb-1"><%= entry.gmail_subject %></p><% end %>
             <% if entry.body.present? %>
               <%= simple_format(h(entry.body), class: "mb-1") %>
+              <% if entry.gmail_body_truncated? %><p class="small text-body-secondary mb-0">El mensaje continúa en Gmail.</p><% end %>
             <% else %>
-              <p class="mb-1"><%= entry.gmail_subject.presence || "Correo sin asunto" %></p>
               <p class="small text-body-secondary mb-0">Lee el mensaje completo en el hilo de Gmail.</p>
             <% end %>
           </article>

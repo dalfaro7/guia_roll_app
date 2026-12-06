@@ -57,6 +57,12 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     sign_in @admin
     @lead.replies.create!(status: "sent", gmail_message_id: "def", sent_at: Time.current, actor: @admin)
     sends = []
+    with_gmail(sends, metadata_only: true) do
+      post sync_gmail_reservas_arc_lead_path(@lead)
+      assert_redirected_to reservas_arc_lead_path(@lead, anchor: "conversation")
+    end
+    assert_nil @lead.replies.find_by!(gmail_message_id: "bcd").body
+
     with_gmail(sends) do
       2.times do
         post sync_gmail_reservas_arc_lead_path(@lead)
@@ -67,10 +73,12 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_equal "Re: Prueba interna", external.gmail_subject
     assert_equal @lead.email, external.recipient
     assert_nil external.actor_id
+    assert_equal "Texto original desde Gmail.\nSegunda línea.", external.body
     assert_equal 2, @lead.replies.count
     assert_empty sends
     get reservas_arc_lead_path(@lead)
     assert_select "#conversation article", text: /Enviado desde Gmail/
+    assert_select "#conversation article", text: /Texto original desde Gmail/
   end
 
   test "AI writes an editable draft without sending a message" do
@@ -136,7 +144,7 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
 
   private
 
-  def with_gmail(sends, timeout: false)
+  def with_gmail(sends, timeout: false, metadata_only: false)
     gateway_class = ReservasArc::LeadConversation
     original = gateway_class.instance_method(:request)
     keys = gateway_class::OAUTH_KEYS
@@ -161,12 +169,23 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
         sends << json
         raise ReservasArc::LeadConversation::Error if timeout
         { "id" => "def", "threadId" => "abc" }
-      when /\/threads\/abc\?format=metadata/
+      when /\/threads\/abc\?format=(?:full|metadata)/
+        full = url.end_with?("format=full")
+        raise ReservasArc::LeadConversation::AccessDenied if full && metadata_only
         messages = [["abc", "arenalrafting@gmail.com"], ["bcd", "reservas-interno@example.test"],
           ["def", "reservas-interno@example.test"], ["f00", "other@example.test"]].map do |id, to|
           { "id" => id, "threadId" => "abc", "labelIds" => ["SENT"], "internalDate" => "1796501333000",
             "payload" => { "headers" => [{ "name" => "From", "value" => "ARC <arenalrafting@gmail.com>" },
               { "name" => "To", "value" => to }, { "name" => "Subject", "value" => "Re: Prueba interna" }] } }
+        end
+        if full
+          messages[1]["payload"]["mimeType"] = "multipart/alternative"
+          messages[1]["payload"]["parts"] = [
+            { "mimeType" => "text/html", "body" => { "data" => Base64.urlsafe_encode64(
+              "<p>Texto original desde Gmail.<br>Segunda línea.</p><script>NO MOSTRAR</script>") } },
+            { "mimeType" => "text/plain", "filename" => "separate.txt", "body" => {
+              "data" => Base64.urlsafe_encode64("No adjuntar este archivo") } }
+          ]
         end
         { "id" => "abc", "messages" => messages }
       else
