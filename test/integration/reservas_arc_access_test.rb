@@ -1,8 +1,25 @@
 require "test_helper"
+require_relative "../../db/migrate/20261206000003_seed_reservas_arc_tour_mappings"
 
 class ReservasArcAccessTest < ActionDispatch::IntegrationTest
   setup do
     @reservation = ReservasArc::Reservation.create!(channel: "PEEK", reference: "ARC-MENU-TEST")
+    migration = SeedReservasArcTourMappings.new
+    migration.suppress_messages { migration.up }
+  end
+
+  test "Jarvis receives the canonical product and the unchanged original label" do
+    previous_token = ENV["RESERVAS_ARC_JARVIS_TOKEN"]
+    ENV["RESERVAS_ARC_JARVIS_TOKEN"] = "tour-catalog-test"
+    @reservation.update!(tour: "Sarapiquí IV Extreme")
+
+    get "/api/reservasarc/v1/reservations/#{@reservation.id}",
+      headers: { "Authorization" => "Bearer tour-catalog-test" }
+    assert_response :success
+    assert_equal "Sarapiquí IV Extreme", response.parsed_body.fetch("tour")
+    assert_equal "Sarapiqui 3&4", response.parsed_body.fetch("canonical_product")
+  ensure
+    ENV["RESERVAS_ARC_JARVIS_TOKEN"] = previous_token
   end
 
   test "administrators can find ReservasARC in the menu and open its records" do
@@ -42,18 +59,18 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
 
     travel_to Time.utc(2026, 12, 6, 4) do
       today = Date.new(2026, 12, 5)
-      create_reservation("BALSA-1", today, "Balsa")
-      create_reservation("BALSA-2", today, " Balsa ")
-      create_reservation("SARA-1", today, "Sarapiquí")
+      create_reservation("BALSA-1", today, "Balsa River II & III")
+      create_reservation("BALSA-2", today, " Balsa 2&3 ")
+      create_reservation("SARA-1", today, "Sarapiquí IV")
       create_reservation("MISSING-PRODUCT", today, nil)
-      create_reservation("TOMORROW", today.tomorrow, "Balsa")
+      create_reservation("TOMORROW", today.tomorrow, "Balsa River II & III")
 
       get reservas_arc_reservations_path
       assert_response :success
       assert_select "input[type='date'][value=?]", today.iso8601
-      assert_select "section[aria-label='Balsa'] tbody tr", count: 2
-      assert_select "section[aria-label='Sarapiquí'] tbody tr", count: 1
-      assert_select "section[aria-label='Sin producto'] tbody tr", count: 1
+      assert_select "section[aria-label='Balsa River II & III'] tbody tr", count: 2
+      assert_select "section[aria-label='Sarapiqui 3&4'] tbody tr", count: 1
+      assert_select "section[aria-label='Producto por revisar'] tbody tr", count: 1
       assert_select "tbody a", text: "TOMORROW", count: 0
       assert_select "a[href=?]", reservas_arc_reservations_path(tour_date: today.tomorrow.iso8601),
         text: "Ver mañana"
@@ -63,9 +80,9 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
   test "filters by tour date and reference and allows reference searches across dates" do
     sign_in create_user(:admin)
     tour_date = Date.new(2026, 12, 20)
-    create_reservation("SELECTED", tour_date, "Balsa")
-    create_reservation("OTHER-ON-DATE", tour_date, "Balsa")
-    create_reservation("OUTSIDE", tour_date.tomorrow, "Balsa")
+    create_reservation("SELECTED", tour_date, "Balsa River II & III")
+    create_reservation("OTHER-ON-DATE", tour_date, "Balsa River II & III")
+    create_reservation("OUTSIDE", tour_date.tomorrow, "Balsa River II & III")
 
     get reservas_arc_reservations_path, params: { tour_date: tour_date.iso8601, reference: "SELECTED" }
     assert_response :success
@@ -93,24 +110,24 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
     day = Date.new(2026, 12, 20)
     51.times do |i|
       ReservasArc::Reservation.create!(channel: "PEEK", reference: "BALSA-TOTAL-#{i}",
-        tour_date: day, tour: i.even? ? "Balsa" : " Balsa ", participants: 2, commercial_status: "confirmed")
+        tour_date: day, tour: i.even? ? "Balsa River II & III" : " Balsa 2&3 ", participants: 2, commercial_status: "confirmed")
     end
     ReservasArc::Reservation.create!(channel: "PEEK", reference: "SARA-TOTAL", tour_date: day,
-      tour: "Sarapiquí", participants: 3, commercial_status: "modified")
+      tour: "Sarapiquí IV Extreme", participants: 3, commercial_status: "modified")
     ReservasArc::Reservation.create!(channel: "PEEK", reference: "UNKNOWN-PRODUCT", tour_date: day,
       participants: 1)
-    ReservasArc::Reservation.create!(channel: "PEEK", reference: "NO-COUNT", tour_date: day, tour: "Balsa")
+    ReservasArc::Reservation.create!(channel: "PEEK", reference: "NO-COUNT", tour_date: day, tour: "Balsa River II & III")
     ReservasArc::Reservation.create!(channel: "PEEK", reference: "CANCELLED-TOTAL", tour_date: day,
-      tour: "Balsa", participants: 9, commercial_status: "cancelled")
+      tour: "Balsa River II & III", participants: 9, commercial_status: "cancelled")
     ReservasArc::Reservation.create!(channel: "PEEK", reference: "OTHER-DAY-TOTAL", tour_date: day.tomorrow,
-      tour: "Balsa", participants: 10)
+      tour: "Balsa River II & III", participants: 10)
 
     [1, 2].each do |page|
       get reservas_arc_reservations_path, params: { tour_date: day.iso8601, page: page }
       assert_response :success
       assert_select "#reservasarc-people-total", text: "106"
       assert_select "aside dl div", count: 3
-      assert_select "aside dt", text: "Balsa", count: 1
+      assert_select "aside dt", text: "Balsa River II & III", count: 1
       assert_select "aside dd", text: "102", count: 1
       assert_select "aside dd", text: "3"
       assert_select "aside dd", text: "1"
@@ -119,8 +136,8 @@ class ReservasArcAccessTest < ActionDispatch::IntegrationTest
     get reservas_arc_reservations_path, params: { tour_date: day.iso8601, reference: "SARA-TOTAL" }
     assert_response :success
     assert_select "#reservasarc-people-total", text: "3"
-    assert_select "aside dt", text: "Sarapiquí", count: 1
-    assert_select "aside dt", text: "Balsa", count: 0
+    assert_select "aside dt", text: "Sarapiqui 3&4", count: 1
+    assert_select "aside dt", text: "Balsa River II & III", count: 0
   end
 
   test "reservation details separate operations, contact, references and history" do

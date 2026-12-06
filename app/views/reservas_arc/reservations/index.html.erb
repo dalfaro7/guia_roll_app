@@ -61,7 +61,7 @@
             <dl class="mb-2">
               <% @people_by_product.each do |product, people| %>
                 <div class="d-flex justify-content-between gap-3 py-1 border-top">
-                  <dt class="fw-normal"><%= product || "Sin producto" %></dt>
+                  <dt class="fw-normal"><%= product || "Producto por revisar" %></dt>
                   <dd class="fw-semibold text-end mb-0"><%= people %></dd>
                 </div>
               <% end %>
@@ -83,9 +83,9 @@
   <% end %>
 
   <% @product_groups.each do |product, reservations| %>
-    <section class="card shadow-sm mb-3" aria-label="<%= product || 'Sin producto' %>">
+    <section class="card shadow-sm mb-3" aria-label="<%= product || 'Producto por revisar' %>">
       <div class="card-header bg-light">
-        <h3 class="h6 mb-0 py-1"><%= product || "Sin producto" %></h3>
+        <h3 class="h6 mb-0 py-1"><%= product || "Producto por revisar" %></h3>
       </div>
       <div class="table-responsive">
         <table class="table table-hover table-sm align-middle mb-0">
