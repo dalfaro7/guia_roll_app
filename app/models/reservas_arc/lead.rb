@@ -16,6 +16,8 @@ module ReservasArc
     belongs_to :reservation, class_name: "ReservasArc::Reservation", optional: true
     has_many :activities, class_name: "ReservasArc::LeadActivity", dependent: :restrict_with_error
 
+    has_many :messages, class_name: "ReservasArc::LeadMessage", dependent: :restrict_with_error
+
     validates :name, presence: true
     validates :channel, inclusion: { in: CHANNELS.keys }
     validates :stage, inclusion: { in: STAGES.keys }

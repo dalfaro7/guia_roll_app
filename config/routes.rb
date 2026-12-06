@@ -12,6 +12,8 @@ Rails.application.routes.draw do
           post :events, to: "operations#record_event"
         end
         get "protocol", to: "operations#protocol"
+        get "gmail_leads/:message_id", to: "gmail_leads#show"
+        post "gmail_leads", to: "gmail_leads#create"
         get "mappings", to: "operations#mappings"
         get "processed_emails", to: "operations#check_email"
         post "processed_emails", to: "operations#mark_email"

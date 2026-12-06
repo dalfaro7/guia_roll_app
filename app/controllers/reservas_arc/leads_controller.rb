@@ -21,6 +21,7 @@ module ReservasArc
 
     def show
       @activities = @lead.activities.includes(:actor).order(created_at: :desc, id: :desc).limit(30)
+      @messages = @lead.messages.order(received_at: :desc, id: :desc).limit(30)
     end
 
     def new

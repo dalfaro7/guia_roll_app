@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -550,11 +550,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
     t.index ["lead_id"], name: "index_reservas_arc_lead_activities_on_lead_id"
   end
 
+  create_table "reservas_arc_lead_messages", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "lead_id", null: false
+    t.string "mailbox", null: false
+    t.string "message_id", null: false
+    t.datetime "received_at", null: false
+    t.string "subject"
+    t.text "summary"
+    t.string "thread_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["lead_id"], name: "index_reservas_arc_lead_messages_on_lead_id"
+    t.index ["mailbox", "message_id"], name: "idx_arc_lead_messages_gmail_id", unique: true
+  end
+
   create_table "reservas_arc_leads", force: :cascade do |t|
     t.string "channel", null: false
     t.datetime "created_at", null: false
     t.string "email"
     t.datetime "follow_up_at"
+    t.string "gmail_mailbox"
+    t.string "gmail_thread_id"
     t.integer "lock_version", default: 0, null: false
     t.string "lost_reason"
     t.string "name", null: false
@@ -567,6 +583,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
     t.string "stage", default: "new", null: false
     t.date "tour_date"
     t.datetime "updated_at", null: false
+    t.index ["gmail_mailbox", "gmail_thread_id"], name: "idx_arc_leads_gmail_thread", unique: true
     t.index ["owner_id"], name: "index_reservas_arc_leads_on_owner_id"
     t.index ["reservation_id"], name: "index_reservas_arc_leads_on_reservation_id"
     t.index ["stage", "follow_up_at"], name: "index_reservas_arc_leads_on_stage_and_follow_up_at"
@@ -985,6 +1002,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000000) do
   add_foreign_key "reservas_arc_incidents", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_incidents_reservation_id_fkey"
   add_foreign_key "reservas_arc_lead_activities", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_lead_activities", "users", column: "actor_id"
+  add_foreign_key "reservas_arc_lead_messages", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_leads", "reservas_arc_reservations", column: "reservation_id"
   add_foreign_key "reservas_arc_leads", "users", column: "owner_id"
   add_foreign_key "reservas_arc_processed_emails", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_processed_emails_reservation_id_fkey"
