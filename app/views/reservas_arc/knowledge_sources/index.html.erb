@@ -1,0 +1,52 @@
+<main class="container-xl pb-4">
+  <%= link_to "Volver a leads", reservas_arc_leads_path, class: "btn btn-outline-secondary mb-3" %>
+  <h1 class="h3 mb-3">Base de conocimiento</h1>
+  <div class="row g-4">
+    <section class="col-lg-8" aria-label="Fuentes">
+      <div class="table-responsive card">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr><th scope="col">Fuente</th><th scope="col">Tema</th><th scope="col">Estado</th></tr>
+          </thead>
+          <tbody>
+            <% @sources.each do |source| %>
+              <% latest = @latest_by_source[source.id] %>
+              <tr>
+                <td><%= link_to source.title, reservas_arc_knowledge_source_path(source) %></td>
+                <td><%= ReservasArc::KnowledgeSource::CATEGORIES.fetch(source.category) %></td>
+                <td>
+                  <% if latest&.approved_at? %>
+                    <span class="badge text-bg-success">Aprobada</span>
+                  <% elsif latest %>
+                    <span class="badge text-bg-warning">Pendiente de revisión</span>
+                    <% if @approved_source_ids.include?(source.id) %>
+                      <small class="d-block text-body-secondary">Versión anterior en uso</small>
+                    <% end %>
+                  <% else %>
+                    <span class="badge text-bg-secondary">Sin importar</span>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="col-lg-4">
+      <div class="card"><div class="card-body">
+        <h2 class="h5">Agregar fuente web</h2>
+        <%= form_with model: @source, scope: :knowledge_source, url: reservas_arc_knowledge_sources_path do |form| %>
+          <%= form.label :title, "Nombre", class: "form-label" %>
+          <%= form.text_field :title, required: true, maxlength: 200, class: "form-control mb-3" %>
+          <%= form.label :url, "URL oficial", class: "form-label" %>
+          <%= form.url_field :url, required: true, maxlength: 255, class: "form-control mb-3" %>
+          <%= form.label :category, "Tema", class: "form-label" %>
+          <%= form.select :category, ReservasArc::KnowledgeSource::CATEGORIES.invert.to_a, {}, class: "form-select mb-3" %>
+          <%= form.label :product, "Producto (opcional)", class: "form-label" %>
+          <%= form.text_field :product, maxlength: 200, class: "form-control mb-3" %>
+          <%= form.submit "Agregar fuente", class: "btn btn-primary" %>
+        <% end %>
+      </div></div>
+    </section>
+  </div>
+</main>
