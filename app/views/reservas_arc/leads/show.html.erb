@@ -24,12 +24,23 @@
   <% if @messages.any? %>
     <section id="conversation" class="card shadow-sm mb-3"><div class="card-body p-3 p-md-4">
       <h2 class="h5">Conversación por Gmail</h2>
+      <% if @lead.gmail_thread_id.present? && ReservasArc::LeadConversation.gmail_ready? %>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <%= button_to "Actualizar enviados desde Gmail", sync_gmail_reservas_arc_lead_path(@lead), class: "btn btn-sm btn-outline-primary" %>
+          <%= link_to "Abrir hilo en Gmail", "https://mail.google.com/mail/u/?authuser=arenalrafting%40gmail.com#all/#{@lead.gmail_thread_id}", class: "btn btn-sm btn-outline-secondary" %>
+        </div>
+      <% end %>
       <% (@messages.to_a + @sent_replies.to_a).sort_by { |entry| [entry.try(:sent_at) || entry.try(:received_at), entry.id] }.each do |entry| %>
         <% if entry.is_a?(ReservasArc::LeadReply) %>
           <article class="border-top py-3">
             <p class="fw-semibold mb-1">Enviado a <%= entry.recipient %></p>
-            <p class="small text-body-secondary mb-1"><%= entry.actor&.name %> · <%= entry.sent_at.strftime("%d/%m/%Y %H:%M") %> CR</p>
-            <%= simple_format(h(entry.body), class: "mb-1") %>
+            <p class="small text-body-secondary mb-1"><%= entry.actor&.name || "Enviado desde Gmail" %> · <%= entry.sent_at.strftime("%d/%m/%Y %H:%M") %> CR</p>
+            <% if entry.body.present? %>
+              <%= simple_format(h(entry.body), class: "mb-1") %>
+            <% else %>
+              <p class="mb-1"><%= entry.gmail_subject.presence || "Correo sin asunto" %></p>
+              <p class="small text-body-secondary mb-0">Lee el mensaje completo en el hilo de Gmail.</p>
+            <% end %>
           </article>
         <% else %>
           <article class="border-top py-3">
