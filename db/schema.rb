@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000006) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000007) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -599,6 +599,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000006) do
     t.text "body"
     t.datetime "created_at", null: false
     t.string "gmail_message_id"
+    t.string "gmail_subject"
     t.jsonb "knowledge_version_ids", default: [], null: false
     t.bigint "lead_id", null: false
     t.string "recipient"
@@ -606,6 +607,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000006) do
     t.string "status", default: "draft", null: false
     t.datetime "updated_at", null: false
     t.index ["actor_id"], name: "index_reservas_arc_lead_replies_on_actor_id"
+    t.index ["lead_id", "gmail_message_id"], name: "idx_arc_replies_gmail_id", unique: true, where: "(gmail_message_id IS NOT NULL)"
     t.index ["lead_id"], name: "index_reservas_arc_lead_replies_on_lead_id"
     t.index ["lead_id"], name: "index_reservas_arc_lead_replies_on_open_lead", unique: true, where: "((status)::text <> 'sent'::text)"
   end
