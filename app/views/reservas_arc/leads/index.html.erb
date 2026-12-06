@@ -4,6 +4,7 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <h1 class="h3 mb-0">CRM · Leads</h1>
         <div class="d-flex gap-2 flex-wrap">
+          <%= link_to "Base de conocimiento", reservas_arc_knowledge_sources_path, class: "btn btn-outline-secondary" %>
           <% if ReservasArc::LeadConversation.gmail_client_ready? %>
             <%= button_to "Autorizar Gmail", reservas_arc_authorize_gmail_path, class: "btn btn-outline-primary", form: { data: { turbo: false } } %>
           <% end %>
