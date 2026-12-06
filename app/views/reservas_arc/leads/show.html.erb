@@ -103,9 +103,10 @@
     <% if @activities.empty? %><p class="text-body-secondary mb-0">Sin actividad registrada.</p><% end %>
     <% @activities.each do |activity| %>
       <article class="border-top py-2">
-        <p class="mb-1 fw-semibold"><%= activity.actor.name %> · <time datetime="<%= activity.created_at.iso8601 %>"><%= activity.created_at.strftime("%d/%m/%Y %H:%M") %></time></p>
+        <p class="mb-1 fw-semibold"><%= activity.actor&.name || "Sistema" %> · <time datetime="<%= activity.created_at.iso8601 %>"><%= activity.created_at.strftime("%d/%m/%Y %H:%M") %></time></p>
         <% if activity.changeset["stage"] %>
-          <p class="mb-1">Etapa registrada: <%= ReservasArc::Lead::STAGES[activity.changeset["stage"].last] %></p>
+          <% previous_stage, current_stage = activity.changeset["stage"] %>
+          <p class="mb-1">Etapa: <% if previous_stage %><%= ReservasArc::Lead::HISTORICAL_STAGES[previous_stage] %> → <% end %><%= ReservasArc::Lead::HISTORICAL_STAGES[current_stage] %></p>
         <% end %>
         <% if (activity.changeset.keys - ["stage"]).any? %>
           <p class="mb-1">Actualizó el seguimiento, la asignación o el cierre.</p>
