@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000007) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_000008) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -598,6 +598,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000007) do
     t.bigint "actor_id"
     t.text "body"
     t.datetime "created_at", null: false
+    t.boolean "gmail_body_truncated", default: false, null: false
     t.string "gmail_message_id"
     t.string "gmail_subject"
     t.jsonb "knowledge_version_ids", default: [], null: false
