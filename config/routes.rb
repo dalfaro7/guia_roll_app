@@ -99,6 +99,8 @@ Rails.application.routes.draw do
   get "reportes-rio-balsa",
       to: "weather_reports#index",
       as: :weather_reports
+  post "reportes-rio-balsa",
+       to: "weather_reports#create"
 
   resource :whatsapp_test_message, only: [:new, :create] do
     post :check
