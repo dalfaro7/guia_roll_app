@@ -70,7 +70,7 @@ module ReservasArc
             "Si falta evidencia, hay contradicciones o la consulta depende de una salida o reserva específica, " \
             "pide los datos que faltan o indica que ARC debe confirmar. No prometas cupos, asignaciones ni reembolsos.",
           input: JSON.generate(
-            customer_messages: messages.map { |message| message.summary.to_s.first(2_000) },
+            customer_messages: messages.map { |message| message.conversation_text.to_s.first(2_000) },
             approved_sources: sources.map { |item| {
               title: item.fetch(:version).source.title,
               category: item.fetch(:version).source.category,
@@ -132,7 +132,7 @@ module ReservasArc
       response.fetch("id")
     end
 
-    def sent_messages(lead)
+    def thread_messages(lead)
       thread_id = lead.gmail_thread_id.to_s
       raise Error unless lead.gmail_mailbox == MAILBOX && /\A[0-9a-f]{1,64}\z/.match?(thread_id) &&
         URI::MailTo::EMAIL_REGEXP.match?(lead.email.to_s)
@@ -141,8 +141,11 @@ module ReservasArc
       thread = gmail_thread(thread_id, token)
       raise Error unless thread["id"] == thread_id
 
-      thread.fetch("messages").filter_map do |message|
-        next unless message["threadId"] == thread_id && Array(message["labelIds"]).include?("SENT")
+      received = []
+      sent = []
+      thread.fetch("messages").each do |message|
+        labels = Array(message["labelIds"])
+        next unless message["threadId"] == thread_id && (labels & %w[DRAFT TRASH SPAM]).empty?
 
         message_id = message.fetch("id")
         next unless /\A[0-9a-f]{1,64}\z/.match?(message_id)
@@ -152,17 +155,31 @@ module ReservasArc
           [header.fetch("name").downcase, header.fetch("value")]
         end
         from = Mail::Address.new(headers.fetch("from")).address
-        recipients = Mail::AddressList.new(headers.fetch("to")).addresses.map(&:address)
-        next unless from.to_s.casecmp?(MAILBOX) && recipients.any? { |email| email.to_s.casecmp?(lead.email) }
+        outgoing = labels.include?("SENT")
+        if outgoing
+          recipients = Mail::AddressList.new(headers.fetch("to")).addresses.map(&:address)
+          next unless from.to_s.casecmp?(MAILBOX) && recipients.any? { |email| email.to_s.casecmp?(lead.email) }
+        else
+          next if from.to_s.casecmp?(MAILBOX) || !from.to_s.casecmp?(lead.email)
+        end
 
-        timestamp = Integer(message.fetch("internalDate"), 10)
+        timestamp = Time.at(Rational(Integer(message.fetch("internalDate"), 10), 1000))
         body = gmail_body(payload)
-        { gmail_message_id: message_id, gmail_subject: headers["subject"].to_s.first(500),
-          recipient: lead.email, sent_at: Time.at(Rational(timestamp, 1000)), status: "sent",
-          body: body&.first(MAX_IMPORTED_BODY_LENGTH), gmail_body_truncated: body.to_s.length > MAX_IMPORTED_BODY_LENGTH }
+        subject = headers["subject"].to_s.first(500).presence
+        truncated = body.to_s.length > MAX_IMPORTED_BODY_LENGTH
+        if outgoing
+          sent << { gmail_message_id: message_id, gmail_subject: subject,
+            recipient: lead.email, sent_at: timestamp, status: "sent",
+            body: body&.first(MAX_IMPORTED_BODY_LENGTH), gmail_body_truncated: truncated }
+        elsif body.present?
+          received << { mailbox: MAILBOX, message_id: message_id, thread_id: thread_id,
+            subject: subject, received_at: timestamp, original_body: body.first(MAX_IMPORTED_BODY_LENGTH),
+            original_body_truncated: truncated }
+        end
       rescue KeyError, ArgumentError, Mail::Field::ParseError
         next
       end
+      [received, sent]
     rescue KeyError
       raise Error
     end
