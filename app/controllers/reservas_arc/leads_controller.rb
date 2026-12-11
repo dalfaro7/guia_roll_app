@@ -163,7 +163,7 @@ module ReservasArc
 
     def lead_params
       params.require(:lead).permit(:name, :email, :phone, :channel, :stage, :product, :tour_date,
-        :participants, :follow_up_at, :lost_reason, :notes, :owner_id, :reservation_id, :lock_version)
+        :participants, :follow_up_at, :lost_reason, :notes, :owner_id, :reservation_id, :lock_version, :wetravel_payment_url)
     end
 
     def persist_lead(template)
