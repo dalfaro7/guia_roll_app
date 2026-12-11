@@ -15,6 +15,10 @@
         "Personas" => @lead.participants, "Responsable" => @lead.owner&.name,
         "Próximo seguimiento (CR)" => @lead.follow_up_at&.strftime("%d/%m/%Y %H:%M"),
         "Motivo de pérdida" => @lead.lost_reason } %>
+      <% if @lead.wetravel_payment_url.present? %>
+        <p class="mb-2"><%= link_to "Abrir enlace de pago de WeTravel", @lead.wetravel_payment_url,
+          target: "_blank", rel: "noopener noreferrer" %></p>
+      <% end %>
       <% if @lead.reservation %>
         <p class="mb-2">Reserva vinculada <%= link_to @lead.reservation.reference, reservas_arc_reservation_path(@lead.reservation) %></p>
       <% end %>
