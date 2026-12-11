@@ -8,7 +8,7 @@ module ReservasArc
       consulta acerca sobre contacto does what when which want would whether river ride trip].freeze
 
     def self.for(lead:, messages:)
-      question = messages.map(&:summary).join(" ")
+      question = messages.map(&:conversation_text).join(" ")
       normalized = normalize(question)
       terms = keywords(normalized)
       terms |= %w[seguridad safety rescate rescue kayak kayaker kayakers] if TOPICS.fetch("safety").match?(normalized)
