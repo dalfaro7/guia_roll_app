@@ -100,6 +100,29 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_equal ["new", "in_progress"], @lead.activities.sole.changeset.fetch("stage")
   end
 
+  test "background sync returns the updated conversation without sending or duplicating a reply" do
+    sign_in @admin
+    sends = []
+
+    with_gmail(sends) do
+      get reservas_arc_lead_path(@lead)
+      assert_select "[data-controller='lead-conversation'] form[data-lead-conversation-target='form']"
+
+      post sync_gmail_reservas_arc_lead_path(@lead), as: :json
+      assert_response :success
+      assert_includes response.parsed_body.fetch("messages_html"), "Texto original desde Gmail."
+      assert_equal "En atención y seguimiento", response.parsed_body.fetch("stage")
+
+      assert_no_difference -> { @lead.replies.count } do
+        post sync_gmail_reservas_arc_lead_path(@lead), as: :json
+      end
+      assert_response :success
+      assert_nil response.parsed_body["messages_html"]
+    end
+
+    assert_empty sends
+  end
+
   test "the conversation hides quoted form details from Gmail while retaining the stored message" do
     sign_in @admin
     original = "Hello,\n\nThank you for reaching out.\nBest regards,\n\n" \
