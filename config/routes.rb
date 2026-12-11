@@ -7,7 +7,11 @@ Rails.application.routes.draw do
       post :refresh, on: :member
       post :approve, on: :member
     end
+    resources :agencies, path: "agencias", only: [:index, :show] do
+      post :add_contact, path: "contactos", on: :member
+    end
     resources :leads, except: :destroy do
+      resource :agency, path: "agencia", controller: "lead_agencies", only: [:new, :create, :update]
       post :prepare_reply, on: :member
       post :send_reply, on: :member
       post :sync_gmail, on: :member
