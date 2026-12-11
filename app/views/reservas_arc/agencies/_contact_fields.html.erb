@@ -1,0 +1,6 @@
+<%= form.label :name, "Nombre del contacto", class: "form-label" %>
+<%= form.text_field :name, maxlength: 255, class: "form-control mb-2" %>
+<%= form.label :email, "Correo del contacto", class: "form-label" %>
+<%= form.email_field :email, maxlength: 255, class: "form-control mb-2" %>
+<%= form.label :phone, "Teléfono del contacto", class: "form-label" %>
+<%= form.telephone_field :phone, maxlength: 80, class: "form-control" %>

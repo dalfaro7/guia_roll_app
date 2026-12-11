@@ -1,0 +1,13 @@
+<main class="container-lg pb-4">
+  <%= link_to "Volver a leads", reservas_arc_leads_path, class: "btn btn-outline-secondary mb-3" %>
+  <h1 class="h3">Agencias</h1>
+  <% if @agencies.any? %>
+    <div class="list-group">
+      <% @agencies.each do |agency| %>
+        <%= link_to agency.name, reservas_arc_agency_path(agency), class: "list-group-item list-group-item-action" %>
+      <% end %>
+    </div>
+  <% else %>
+    <p>Crea la primera agencia desde la ficha de un lead.</p>
+  <% end %>
+</main>

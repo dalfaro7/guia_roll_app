@@ -14,6 +14,7 @@ module ReservasArc
     TRACKED_FIELDS = %w[stage owner_id follow_up_at reservation_id lost_reason].freeze
 
     belongs_to :owner, class_name: "User", optional: true
+    belongs_to :agency, class_name: "ReservasArc::Agency", optional: true
     belongs_to :reservation, class_name: "ReservasArc::Reservation", optional: true
     has_many :activities, class_name: "ReservasArc::LeadActivity", dependent: :restrict_with_error
 

@@ -1,0 +1,41 @@
+<main class="container-lg pb-4">
+  <%= link_to "Volver al lead", reservas_arc_lead_path(@lead), class: "btn btn-outline-secondary mb-3" %>
+  <h1 class="h3">Vincular a agencia</h1>
+  <p><%= @lead.name %></p>
+  <% if @link_errors.present? %>
+    <div class="alert alert-danger" role="alert"><%= @link_errors.to_sentence %></div>
+  <% end %>
+  <div class="row g-3">
+    <% if @agencies.any? %>
+      <section class="col-md-6">
+        <div class="card card-body h-100">
+          <h2 class="h5">Elegir agencia existente</h2>
+          <%= form_with url: reservas_arc_lead_agency_path(@lead), method: :patch do |form| %>
+            <%= form.label :agency_id, "Agencia", class: "form-label" %>
+            <%= form.collection_select :agency_id, @agencies, :id, :name,
+              { prompt: "Selecciona una agencia", selected: @lead.agency_id }, class: "form-select mb-3", required: true %>
+            <%= form.submit "Vincular agencia", class: "btn btn-primary" %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+    <section class="col-md-6">
+      <div class="card card-body">
+        <h2 class="h5">Crear agencia</h2>
+        <%= form_with url: reservas_arc_lead_agency_path(@lead) do |form| %>
+          <%= fields_for :agency, @agency do |agency| %>
+            <%= agency.label :name, "Nombre de la agencia", class: "form-label" %>
+            <%= agency.text_field :name, required: true, maxlength: 255, class: "form-control mb-3" %>
+          <% end %>
+          <fieldset class="mb-3">
+            <legend class="h6">Contacto inicial (opcional)</legend>
+            <%= fields_for :contact, @contact do |contact| %>
+              <%= render "reservas_arc/agencies/contact_fields", form: contact %>
+            <% end %>
+          </fieldset>
+          <%= form.submit "Crear y vincular", class: "btn btn-success" %>
+        <% end %>
+      </div>
+    </section>
+  </div>
+</main>
