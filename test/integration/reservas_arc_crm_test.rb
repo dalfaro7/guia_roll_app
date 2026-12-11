@@ -2,6 +2,30 @@ require "test_helper"
 require_relative "../../db/migrate/20261206000009_simplify_reservas_arc_lead_stages"
 
 class ReservasArcCrmTest < ActionDispatch::IntegrationTest
+  test "an admin can store and remove a WeTravel link without changing the lead stage" do
+    admin = User.create!(name: "CRM Payment Admin", email: "crm-payment@example.test", password: "test-password-32", role: :admin)
+    sign_in admin
+    lead = ReservasArc::Lead.create!(name: "Consulta de pago", channel: "email", stage: "quoted")
+    url = "https://www.wetravel.com/checkout/example?reference=test"
+
+    patch reservas_arc_lead_path(lead), params: { lead: { wetravel_payment_url: url, lock_version: lead.lock_version } }
+    assert_redirected_to reservas_arc_lead_path(lead)
+    assert_equal "quoted", lead.reload.stage
+    assert_equal url, lead.wetravel_payment_url
+    get reservas_arc_lead_path(lead)
+    assert_select "a[href=?]", url, text: "Abrir enlace de pago de WeTravel"
+
+    patch reservas_arc_lead_path(lead), params: { lead: {
+      wetravel_payment_url: "https://wetravel.com.example.test/checkout", lock_version: lead.lock_version
+    } }
+    assert_response :unprocessable_entity
+    assert_equal url, lead.reload.wetravel_payment_url
+
+    patch reservas_arc_lead_path(lead), params: { lead: { wetravel_payment_url: "", lock_version: lead.lock_version } }
+    assert_redirected_to reservas_arc_lead_path(lead)
+    assert_nil lead.reload.wetravel_payment_url
+  end
+
   test "admin can capture, filter and follow up a lead with a timeline" do
     admin = User.create!(name: "CRM Admin", email: "crm-admin@example.test", password: "test-password-32", role: :admin)
     sign_in admin
