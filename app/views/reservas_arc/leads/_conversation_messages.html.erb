@@ -1,0 +1,21 @@
+<% (messages.to_a + sent_replies.to_a).sort_by { |entry| [entry.try(:sent_at) || entry.try(:received_at), entry.id] }.each do |entry| %>
+  <% if entry.is_a?(ReservasArc::LeadReply) %>
+    <article class="ms-3 ms-md-5 mb-3 p-3 rounded-3 bg-success-subtle border border-success-subtle text-break">
+      <p class="fw-semibold mb-1">Enviado a <%= entry.recipient %></p>
+      <p class="small text-body-secondary mb-1"><%= entry.actor&.name || "Enviado desde Gmail" %> · <%= entry.sent_at.strftime("%d/%m/%Y %H:%M") %> CR</p>
+      <% if entry.gmail_subject.present? %><p class="mb-1"><%= entry.gmail_subject %></p><% end %>
+      <% if (text = entry.conversation_body).present? %>
+        <%= simple_format(h(text), class: "mb-1") %>
+        <% if entry.gmail_body_truncated? %><p class="small text-body-secondary mb-0">El mensaje continúa en Gmail.</p><% end %>
+      <% else %>
+        <p class="small text-body-secondary mb-0">Lee el mensaje completo en el hilo de Gmail.</p>
+      <% end %>
+    </article>
+  <% else %>
+    <article class="me-3 me-md-5 mb-3 p-3 rounded-3 bg-body-tertiary border text-break">
+      <p class="fw-semibold mb-1">Recibido · <%= entry.subject || "Consulta sin asunto" %></p>
+      <p class="small text-body-secondary mb-1"><%= entry.received_at.strftime("%d/%m/%Y %H:%M") %> CR · Resumen</p>
+      <%= simple_format(h(entry.summary), class: "mb-1") %>
+    </article>
+  <% end %>
+<% end %>

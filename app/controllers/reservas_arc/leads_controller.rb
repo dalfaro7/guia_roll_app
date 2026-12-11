@@ -108,14 +108,14 @@ module ReservasArc
       end
       path = reservas_arc_lead_path(@lead, anchor: "conversation")
       if imported.nil?
-        redirect_to path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo antes de sincronizar."
+        gmail_sync_response(path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo antes de sincronizar.")
       else
         notice = imported.zero? ? "La conversación ya está al día." : "Respuestas actualizadas desde Gmail: #{imported}."
-        redirect_to path, notice: notice, status: :see_other
+        gmail_sync_response(path, notice: notice, updated: imported.positive?)
       end
     rescue LeadConversation::Error
-      redirect_to reservas_arc_lead_path(@lead, anchor: "conversation"),
-        alert: "No se pudo verificar el hilo de Gmail.", status: :see_other
+      gmail_sync_response(reservas_arc_lead_path(@lead, anchor: "conversation"),
+        alert: "No se pudo verificar el hilo de Gmail.")
     end
 
     def new
@@ -139,6 +139,22 @@ module ReservasArc
     end
 
     private
+
+    def gmail_sync_response(path, notice: nil, alert: nil, updated: false)
+      respond_to do |format|
+        format.html { redirect_to path, notice: notice, alert: alert, status: :see_other }
+        format.json do
+          result = { status: alert || notice, stage: Lead::STAGES.fetch(@lead.stage) }
+          if updated
+            messages = @lead.messages.order(received_at: :desc, id: :desc).limit(30)
+            replies = @lead.replies.where(status: "sent").includes(:actor).order(sent_at: :desc, id: :desc).limit(30)
+            result[:messages_html] = render_to_string(partial: "conversation_messages", formats: [:html],
+              locals: { messages: messages, sent_replies: replies })
+          end
+          render json: result
+        end
+      end
+    end
 
     def conversation
       @conversation ||= LeadConversation.new
