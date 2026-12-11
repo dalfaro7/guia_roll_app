@@ -8,6 +8,9 @@ class ReservasArcCrmTest < ActionDispatch::IntegrationTest
     lead = ReservasArc::Lead.create!(name: "Consulta de pago", channel: "email", stage: "quoted")
     url = "https://www.wetravel.com/checkout/example?reference=test"
 
+    get edit_reservas_arc_lead_path(lead)
+    assert_select "a[href=?]", reservas_arc_lead_path(lead), text: "Volver al lead"
+
     patch reservas_arc_lead_path(lead), params: { lead: { wetravel_payment_url: url, lock_version: lead.lock_version } }
     assert_redirected_to reservas_arc_lead_path(lead)
     assert_equal "quoted", lead.reload.stage
