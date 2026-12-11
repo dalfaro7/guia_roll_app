@@ -1,11 +1,12 @@
-<main class="container-lg pb-4">
+<% gmail_sync_ready = @messages.any? && @lead.gmail_thread_id.present? && ReservasArc::LeadConversation.gmail_ready? %>
+<%= tag.main class: "container-lg pb-4", data: (gmail_sync_ready ? { controller: "lead-conversation" } : {}) do %>
   <%= link_to "Volver a leads", reservas_arc_leads_path, class: "btn btn-outline-secondary mb-3" %>
   <section class="card shadow-sm mb-3">
     <div class="card-body p-3 p-md-4">
       <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
         <div>
           <h1 class="h3 mb-1"><%= @lead.name %></h1>
-          <span class="badge text-bg-success"><%= ReservasArc::Lead::STAGES.fetch(@lead.stage) %></span>
+          <span class="badge text-bg-success" data-lead-conversation-target="stage"><%= ReservasArc::Lead::STAGES.fetch(@lead.stage) %></span>
         </div>
         <div><%= link_to "Editar lead", edit_reservas_arc_lead_path(@lead), class: "btn btn-success" %></div>
       </div>
@@ -35,33 +36,17 @@
   <% if @messages.any? %>
     <section id="conversation" class="card shadow-sm mb-3"><div class="card-body p-3 p-md-4">
       <h2 class="h5">Conversación por Gmail</h2>
-      <% if @lead.gmail_thread_id.present? && ReservasArc::LeadConversation.gmail_ready? %>
+      <% if gmail_sync_ready %>
         <div class="d-flex flex-wrap gap-2 mb-3">
-          <%= button_to "Actualizar enviados desde Gmail", sync_gmail_reservas_arc_lead_path(@lead), class: "btn btn-sm btn-outline-primary" %>
+          <%= button_to "Actualizar enviados desde Gmail", sync_gmail_reservas_arc_lead_path(@lead),
+            class: "btn btn-sm btn-outline-primary", form: { data: { lead_conversation_target: "form", action: "submit->lead-conversation#refresh" } } %>
           <%= link_to "Abrir hilo en Gmail", "https://mail.google.com/mail/u/?authuser=arenalrafting%40gmail.com#all/#{@lead.gmail_thread_id}", class: "btn btn-sm btn-outline-secondary" %>
         </div>
+        <p class="small text-body-secondary mb-2" role="status" data-lead-conversation-target="status" hidden></p>
       <% end %>
-      <% (@messages.to_a + @sent_replies.to_a).sort_by { |entry| [entry.try(:sent_at) || entry.try(:received_at), entry.id] }.each do |entry| %>
-        <% if entry.is_a?(ReservasArc::LeadReply) %>
-          <article class="ms-3 ms-md-5 mb-3 p-3 rounded-3 bg-success-subtle border border-success-subtle text-break">
-            <p class="fw-semibold mb-1">Enviado a <%= entry.recipient %></p>
-            <p class="small text-body-secondary mb-1"><%= entry.actor&.name || "Enviado desde Gmail" %> · <%= entry.sent_at.strftime("%d/%m/%Y %H:%M") %> CR</p>
-            <% if entry.gmail_subject.present? %><p class="mb-1"><%= entry.gmail_subject %></p><% end %>
-            <% if (text = entry.conversation_body).present? %>
-              <%= simple_format(h(text), class: "mb-1") %>
-              <% if entry.gmail_body_truncated? %><p class="small text-body-secondary mb-0">El mensaje continúa en Gmail.</p><% end %>
-            <% else %>
-              <p class="small text-body-secondary mb-0">Lee el mensaje completo en el hilo de Gmail.</p>
-            <% end %>
-          </article>
-        <% else %>
-          <article class="me-3 me-md-5 mb-3 p-3 rounded-3 bg-body-tertiary border text-break">
-            <p class="fw-semibold mb-1">Recibido · <%= entry.subject || "Consulta sin asunto" %></p>
-            <p class="small text-body-secondary mb-1"><%= entry.received_at.strftime("%d/%m/%Y %H:%M") %> CR · Resumen</p>
-            <%= simple_format(h(entry.summary), class: "mb-1") %>
-          </article>
-        <% end %>
-      <% end %>
+      <div data-lead-conversation-target="messages">
+        <%= render "conversation_messages", messages: @messages, sent_replies: @sent_replies %>
+      </div>
       <% if @reply && @reply.status != "draft" %>
         <p class="alert alert-warning mb-0">Envío en curso o pendiente de confirmación. Revisa el hilo en Gmail.</p>
       <% else %>
@@ -126,4 +111,4 @@
       </article>
     <% end %>
   </div></section>
-</main>
+<% end %>
