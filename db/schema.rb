@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_000009) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -632,6 +632,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_000009) do
     t.string "stage", default: "new", null: false
     t.date "tour_date"
     t.datetime "updated_at", null: false
+    t.text "wetravel_payment_url"
     t.index ["gmail_mailbox", "gmail_thread_id"], name: "idx_arc_leads_gmail_thread", unique: true
     t.index ["owner_id"], name: "index_reservas_arc_leads_on_owner_id"
     t.index ["reservation_id"], name: "index_reservas_arc_leads_on_reservation_id"
