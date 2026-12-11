@@ -123,6 +123,36 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
     assert_empty sends
   end
 
+  test "background sync imports customer replies in their original language and enriches Jarvis messages" do
+    sign_in @admin
+    @lead.update!(stage: "quoted")
+    existing = @lead.messages.create!(mailbox: @lead.gmail_mailbox, thread_id: "abc", message_id: "ace",
+      subject: "Mensaje existente", summary: "Resumen de Jarvis", received_at: Time.current)
+    sends = []
+
+    with_gmail(sends, customer_replies: true) do
+      assert_difference -> { @lead.messages.count }, 1 do
+        post sync_gmail_reservas_arc_lead_path(@lead), as: :json
+      end
+      assert_response :success
+      html = response.parsed_body.fetch("messages_html")
+      assert_includes html, "Olá, ainda há vagas para amanhã?"
+      assert_includes html, "ありがとうございます。"
+      refute_includes html, "Resumen de Jarvis"
+      refute_includes html, "Mensaje ajeno"
+      assert_equal "Resumen de Jarvis", existing.reload.summary
+      assert_equal "ありがとうございます。", existing.original_body
+
+      assert_no_difference [-> { @lead.messages.count }, -> { @lead.replies.count }] do
+        post sync_gmail_reservas_arc_lead_path(@lead), as: :json
+      end
+      assert_equal "La conversación ya está al día.", response.parsed_body.fetch("status")
+      assert_equal "quoted", @lead.reload.stage
+    end
+
+    assert_empty sends
+  end
+
   test "the conversation hides quoted form details from Gmail while retaining the stored message" do
     sign_in @admin
     original = "Hello,\n\nThank you for reaching out.\nBest regards,\n\n" \
@@ -200,7 +230,7 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
 
   private
 
-  def with_gmail(sends, timeout: false, metadata_only: false)
+  def with_gmail(sends, timeout: false, metadata_only: false, customer_replies: false)
     gateway_class = ReservasArc::LeadConversation
     original = gateway_class.instance_method(:request)
     keys = gateway_class::OAUTH_KEYS
@@ -242,6 +272,20 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
             { "mimeType" => "text/plain", "filename" => "separate.txt", "body" => {
               "data" => Base64.urlsafe_encode64("No adjuntar este archivo") } }
           ]
+        end
+        if customer_replies
+          customer = "reservas-interno@example.test"
+          messages.concat([
+            ["abf", "abc", customer, ["INBOX"], "Olá, ainda há vagas para amanhã?"],
+            ["ace", "abc", customer, [], "ありがとうございます。"],
+            ["aef", "abc", "other@example.test", ["INBOX"], "Mensaje ajeno"],
+            ["acf", "def", customer, ["INBOX"], "Mensaje ajeno"],
+            ["add", "abc", customer, ["DRAFT"], "Mensaje ajeno"]
+          ].map do |id, thread, from, labels, body|
+            { "id" => id, "threadId" => thread, "labelIds" => labels, "internalDate" => "1796501433000",
+              "payload" => { "mimeType" => "text/plain", "body" => { "data" => Base64.urlsafe_encode64(body) },
+                "headers" => [{ "name" => "From", "value" => from }, { "name" => "Subject", "value" => "Re: Prueba interna" }] } }
+          end)
         end
         { "id" => "abc", "messages" => messages }
       else

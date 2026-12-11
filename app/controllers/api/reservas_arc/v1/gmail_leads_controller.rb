@@ -25,6 +25,7 @@ module Api
             existing = ::ReservasArc::LeadMessage.find_by(mailbox: MAILBOX, message_id: message_id)
             if existing
               raise ::ReservasArc::Ingest::Conflict if existing.thread_id != thread_id
+              existing.update!(summary: summary) if existing.summary.blank?
 
               next existing
             end
@@ -42,6 +43,7 @@ module Api
         rescue ActiveRecord::RecordNotUnique
           existing = ::ReservasArc::LeadMessage.find_by!(mailbox: MAILBOX, message_id: message_id)
           raise ::ReservasArc::Ingest::Conflict if existing.thread_id != thread_id
+          existing.update!(summary: summary) if existing.summary.blank?
 
           render json: result(existing)
         end

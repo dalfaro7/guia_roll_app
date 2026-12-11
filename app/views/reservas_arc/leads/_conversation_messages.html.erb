@@ -14,8 +14,9 @@
   <% else %>
     <article class="me-3 me-md-5 mb-3 p-3 rounded-3 bg-body-tertiary border text-break">
       <p class="fw-semibold mb-1">Recibido · <%= entry.subject || "Consulta sin asunto" %></p>
-      <p class="small text-body-secondary mb-1"><%= entry.received_at.strftime("%d/%m/%Y %H:%M") %> CR · Resumen</p>
-      <%= simple_format(h(entry.summary), class: "mb-1") %>
+      <p class="small text-body-secondary mb-1"><%= entry.received_at.strftime("%d/%m/%Y %H:%M") %> CR<%= " · Resumen" if entry.original_body.blank? %></p>
+      <%= simple_format(h(entry.conversation_text), class: "mb-1") %>
+      <% if entry.original_body_truncated? %><p class="small text-body-secondary mb-0">El mensaje continúa en Gmail.</p><% end %>
     </article>
   <% end %>
 <% end %>

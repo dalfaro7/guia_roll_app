@@ -38,7 +38,7 @@
       <h2 class="h5">Conversación por Gmail</h2>
       <% if gmail_sync_ready %>
         <div class="d-flex flex-wrap gap-2 mb-3">
-          <%= button_to "Actualizar enviados desde Gmail", sync_gmail_reservas_arc_lead_path(@lead),
+          <%= button_to "Actualizar conversación desde Gmail", sync_gmail_reservas_arc_lead_path(@lead),
             class: "btn btn-sm btn-outline-primary", form: { data: { lead_conversation_target: "form", action: "submit->lead-conversation#refresh" } } %>
           <%= link_to "Abrir hilo en Gmail", "https://mail.google.com/mail/u/?authuser=arenalrafting%40gmail.com#all/#{@lead.gmail_thread_id}", class: "btn btn-sm btn-outline-secondary" %>
         </div>
