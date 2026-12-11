@@ -86,13 +86,15 @@ module ReservasArc
     end
 
     def sync_gmail
-      messages = conversation.sent_messages(@lead)
-      imported = @lead.with_lock do
+      received, sent = conversation.thread_messages(@lead)
+      received_count = 0
+      sent_count = @lead.with_lock do
+        received_count = import_received_messages(received)
         next if @lead.replies.where(status: %w[sending uncertain]).exists?
 
-        registered = @lead.replies.where(gmail_message_id: messages.pluck(:gmail_message_id)).index_by(&:gmail_message_id)
+        registered = @lead.replies.where(gmail_message_id: sent.pluck(:gmail_message_id)).index_by(&:gmail_message_id)
         first_response = !@lead.replies.where(status: "sent").exists?
-        updated = messages.count do |message|
+        updated = sent.count do |message|
           gmail_id = message.fetch(:gmail_message_id)
           existing = registered[gmail_id]
           if existing
@@ -107,11 +109,13 @@ module ReservasArc
         updated
       end
       path = reservas_arc_lead_path(@lead, anchor: "conversation")
-      if imported.nil?
-        gmail_sync_response(path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo antes de sincronizar.")
+      if sent_count.nil?
+        gmail_sync_response(path, alert: "Hay un envío pendiente de confirmación. Revisa el hilo en Gmail.",
+          updated: received_count.positive?)
       else
-        notice = imported.zero? ? "La conversación ya está al día." : "Respuestas actualizadas desde Gmail: #{imported}."
-        gmail_sync_response(path, notice: notice, updated: imported.positive?)
+        updated = received_count.positive? || sent_count.positive?
+        notice = updated ? "Gmail actualizado. Recibidos: #{received_count}. Enviados: #{sent_count}." : "La conversación ya está al día."
+        gmail_sync_response(path, notice: notice, updated: updated)
       end
     rescue LeadConversation::Error
       gmail_sync_response(reservas_arc_lead_path(@lead, anchor: "conversation"),
@@ -139,6 +143,21 @@ module ReservasArc
     end
 
     private
+
+    def import_received_messages(messages)
+      imported_ids = @lead.messages.where.not(original_body: nil).pluck(:message_id).to_set
+      messages.reject { |message| imported_ids.include?(message.fetch(:message_id)) }.count do |message|
+        inserted = @lead.messages.insert_all([message], unique_by: :idx_arc_lead_messages_gmail_id)
+        next true if inserted.rows.any?
+
+        # Jarvis can register the same Gmail message first, with a summary.
+        @lead.messages.where(mailbox: message.fetch(:mailbox), message_id: message.fetch(:message_id),
+          thread_id: message.fetch(:thread_id), original_body: nil).update_all(
+            original_body: message.fetch(:original_body), original_body_truncated: message.fetch(:original_body_truncated),
+            updated_at: Time.current
+          ).positive?
+      end
+    end
 
     def gmail_sync_response(path, notice: nil, alert: nil, updated: false)
       respond_to do |format|
