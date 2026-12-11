@@ -11,6 +11,7 @@ Rails.application.config.filter_parameters += [:latitude, :longitude, :accuracy,
 
 Rails.application.config.filter_parameters += [:phone]
 Rails.application.config.filter_parameters += [:gmail_reply_body]
+Rails.application.config.filter_parameters += [:wetravel_payment_url]
 Rails.application.config.filter_parameters += [/\A(?:code|state)\z/]
 
 Rails.application.config.filter_parameters += [:token, :current_password, :password_confirmation]

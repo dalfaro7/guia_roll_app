@@ -26,6 +26,8 @@ module ReservasArc
     validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
     validates :participants, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
     validates :lost_reason, presence: true, if: -> { stage == "lost" }
+    normalizes :wetravel_payment_url, with: ->(url) { url.strip.presence }
+    validate :official_wetravel_url, if: -> { wetravel_payment_url.present? }
     validate :confirmed_reservation_for_conversion
     validates :reservation, presence: true, if: -> { reservation_id.present? }
     validate :authorized_owner
@@ -39,6 +41,18 @@ module ReservasArc
     end
 
     private
+
+    def official_wetravel_url
+      url = URI.parse(wetravel_payment_url)
+      host = url.host.to_s.downcase
+      return if url.is_a?(URI::HTTPS) && url.port == 443 && url.userinfo.nil? &&
+        (host == "wetravel.com" || host.end_with?(".wetravel.com")) &&
+        url.path.present? && url.path != "/" && wetravel_payment_url.length <= 2_048
+
+      errors.add(:base, "Ingresa un enlace HTTPS de pago de WeTravel.")
+    rescue URI::InvalidURIError
+      errors.add(:base, "Ingresa un enlace HTTPS de pago de WeTravel.")
+    end
 
     def authorized_owner
       errors.add(:base, "El responsable debe ser un administrador.") if owner_id.present? && !owner&.admin?

@@ -22,6 +22,10 @@
       <% end %>
     </div>
   <% end %>
+  <div class="col-12">
+    <%= form.label :wetravel_payment_url, "Enlace de pago de WeTravel", class: "form-label" %>
+    <%= form.url_field :wetravel_payment_url, class: "form-control", maxlength: 2_048 %>
+  </div>
   <div class="col-12 col-md-4">
     <%= form.label :channel, "Canal", class: "form-label" %>
     <%= form.select :channel, ReservasArc::Lead::CHANNELS.invert.to_a, {}, class: "form-select" %>
