@@ -1,0 +1,51 @@
+<main class="container-lg pb-4">
+  <%= link_to "Volver a agencias", reservas_arc_agencies_path, class: "btn btn-outline-secondary mb-3" %>
+  <h1 class="h3"><%= @agency.name %></h1>
+  <div class="row g-3">
+    <section class="col-md-7">
+      <div class="card card-body mb-3">
+        <h2 class="h5">Contactos</h2>
+        <% if @contacts.any? %>
+          <ul class="list-group list-group-flush">
+            <% @contacts.each do |contact| %>
+              <li class="list-group-item px-0">
+                <strong><%= contact.name %></strong>
+                <% if contact.email.present? %><div><%= mail_to contact.email %></div><% end %>
+                <% if contact.phone.present? %><div><%= contact.phone %></div><% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="mb-0">Sin contactos registrados.</p>
+        <% end %>
+      </div>
+      <div class="card card-body">
+        <h2 class="h5">Leads vinculados</h2>
+        <% if @leads.any? %>
+          <ul class="list-group list-group-flush">
+            <% @leads.each do |lead| %>
+              <li class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-2">
+                <%= link_to lead.name, reservas_arc_lead_path(lead) %>
+                <span class="badge text-bg-secondary"><%= ReservasArc::Lead::STAGES.fetch(lead.stage) %></span>
+              </li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p class="mb-0">Sin leads vinculados.</p>
+        <% end %>
+      </div>
+    </section>
+    <section class="col-md-5">
+      <div class="card card-body">
+        <h2 class="h5">Agregar contacto</h2>
+        <% if @contact.errors.any? %>
+          <div class="alert alert-danger" role="alert"><%= @contact.errors.full_messages.to_sentence %></div>
+        <% end %>
+        <%= form_with model: @contact, scope: :contact, url: add_contact_reservas_arc_agency_path(@agency) do |form| %>
+          <%= render "contact_fields", form: form %>
+          <%= form.submit "Guardar contacto", class: "btn btn-primary mt-3" %>
+        <% end %>
+      </div>
+    </section>
+  </div>
+</main>
