@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_000001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -509,6 +509,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.index ["office_employee_id"], name: "index_office_vacation_credits_on_office_employee_id"
   end
 
+  create_table "reservas_arc_agencies", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((name)::text)", name: "index_reservas_arc_agencies_on_lower_name", unique: true
+  end
+
+  create_table "reservas_arc_agency_contacts", force: :cascade do |t|
+    t.bigint "agency_id", null: false
+    t.datetime "created_at", null: false
+    t.string "email"
+    t.string "name", null: false
+    t.string "phone"
+    t.datetime "updated_at", null: false
+    t.index ["agency_id", "email"], name: "index_reservas_arc_agency_contacts_on_agency_and_email", unique: true
+    t.index ["agency_id"], name: "index_reservas_arc_agency_contacts_on_agency_id"
+  end
+
   create_table "reservas_arc_audit_runs", force: :cascade do |t|
     t.timestamptz "recorded_at", default: -> { "now()" }, null: false
     t.text "run_key", null: false
@@ -614,6 +632,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   end
 
   create_table "reservas_arc_leads", force: :cascade do |t|
+    t.bigint "agency_id"
     t.string "channel", null: false
     t.datetime "created_at", null: false
     t.string "email"
@@ -633,6 +652,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
     t.date "tour_date"
     t.datetime "updated_at", null: false
     t.text "wetravel_payment_url"
+    t.index ["agency_id"], name: "index_reservas_arc_leads_on_agency_id"
     t.index ["gmail_mailbox", "gmail_thread_id"], name: "idx_arc_leads_gmail_thread", unique: true
     t.index ["owner_id"], name: "index_reservas_arc_leads_on_owner_id"
     t.index ["reservation_id"], name: "index_reservas_arc_leads_on_reservation_id"
@@ -1049,6 +1069,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   add_foreign_key "office_employee_days", "office_vacation_credits"
   add_foreign_key "office_overtimes", "office_employees"
   add_foreign_key "office_vacation_credits", "office_employees"
+  add_foreign_key "reservas_arc_agency_contacts", "reservas_arc_agencies", column: "agency_id"
   add_foreign_key "reservas_arc_incidents", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_incidents_reservation_id_fkey"
   add_foreign_key "reservas_arc_knowledge_versions", "reservas_arc_knowledge_sources", column: "source_id"
   add_foreign_key "reservas_arc_knowledge_versions", "users", column: "approved_by_id"
@@ -1057,6 +1078,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_000000) do
   add_foreign_key "reservas_arc_lead_messages", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_lead_replies", "reservas_arc_leads", column: "lead_id"
   add_foreign_key "reservas_arc_lead_replies", "users", column: "actor_id"
+  add_foreign_key "reservas_arc_leads", "reservas_arc_agencies", column: "agency_id"
   add_foreign_key "reservas_arc_leads", "reservas_arc_reservations", column: "reservation_id"
   add_foreign_key "reservas_arc_leads", "users", column: "owner_id"
   add_foreign_key "reservas_arc_processed_emails", "reservas_arc_reservations", column: "reservation_id", name: "reservas_arc_processed_emails_reservation_id_fkey"
