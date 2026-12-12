@@ -79,7 +79,7 @@ class ReservasArcCrmTest < ActionDispatch::IntegrationTest
     assert_equal "new", reset.reload.stage
     sign_in admin
     get reservas_arc_lead_path(lead)
-    assert_select "article", text: /Seguimiento → En atención y seguimiento/
+    assert_select "article", text: /Seguimiento → Atendido/
   end
 
   test "conversion requires a confirmed reservation and operator cannot access CRM" do
