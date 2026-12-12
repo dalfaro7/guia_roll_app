@@ -116,7 +116,7 @@ class Guide < ApplicationRecord
     return unless active?
 
     self.fairness_started_on = Date.current
-    self.fairness_entry_roll_days = average_current_roll_days_for_active_guides
+    self.fairness_entry_roll_days = average_current_roll_days_for_same_priority_guides
   end
 
   # Protege el caso en que un Guide sea creado directamente
@@ -125,13 +125,13 @@ class Guide < ApplicationRecord
     return unless active?
 
     self.fairness_started_on ||= Date.current
-    self.fairness_entry_roll_days = average_current_roll_days_for_active_guides
+    self.fairness_entry_roll_days = average_current_roll_days_for_same_priority_guides
   end
 
-  # The entering guide is excluded from the active cohort.
-  # A guide with no roll work still contributes zero to the average.
-  def average_current_roll_days_for_active_guides
-    peers = Guide.active.where.not(id: id).to_a
+  # Only active guides at the same priority define the entry balance.
+  # The entering guide is excluded; a peer without roll work contributes zero.
+  def average_current_roll_days_for_same_priority_guides
+    peers = Guide.active.where(priority: priority).where.not(id: id).to_a
     return 0 if peers.empty?
 
     total_roll_days = peers.sum do |peer|
