@@ -111,7 +111,7 @@ class ReservasArcLeadReplyTest < ActionDispatch::IntegrationTest
       post sync_gmail_reservas_arc_lead_path(@lead), as: :json
       assert_response :success
       assert_includes response.parsed_body.fetch("messages_html"), "Texto original desde Gmail."
-      assert_equal "En atención y seguimiento", response.parsed_body.fetch("stage")
+      assert_equal "Atendido", response.parsed_body.fetch("stage")
 
       assert_no_difference -> { @lead.replies.count } do
         post sync_gmail_reservas_arc_lead_path(@lead), as: :json
