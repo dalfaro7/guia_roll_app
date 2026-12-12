@@ -6,7 +6,7 @@ module ReservasArc
       "email" => "Correo", "website" => "Formulario web", "whatsapp" => "WhatsApp", "other" => "Otro"
     }.freeze
     STAGES = {
-      "new" => "Nuevo", "in_progress" => "En atención y seguimiento", "waiting_reply" => "En espera de respuesta",
+      "new" => "Nuevo", "in_progress" => "Atendido", "waiting_reply" => "En espera de respuesta",
       "quoted" => "Cotizado", "pending_payment" => "Pendiente de pago", "converted" => "Convertido",
       "lost" => "Perdido", "ineligible" => "No aplica"
     }.freeze
