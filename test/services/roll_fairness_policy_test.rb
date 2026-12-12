@@ -568,7 +568,7 @@ class RollFairnessPolicyTest < ActiveSupport::TestCase
     assert_equal 0, snapshot[:ranking_roll_days]
   end
 
-  test "activation stores average rounded down from other active guides" do
+  test "activation stores same-priority active average rounded down" do
     travel_to Date.new(2026, 9, 19) do
       Guide.where.not(id: [@guide_a.id, @guide_b.id]).update_all(active: false)
       @guide_b.update!(active: false)
@@ -578,6 +578,11 @@ class RollFairnessPolicyTest < ActiveSupport::TestCase
         active: true,
         fairness_started_on: Date.new(2026, 9, 1)
       )
+      other_level = Guide.create!(
+        name: "Other level",
+        priority: 3,
+        active: true
+      )
 
       create_guide_day(
         guide: @guide_a, date: Date.new(2026, 9, 10), status: :worked
@@ -585,6 +590,11 @@ class RollFairnessPolicyTest < ActiveSupport::TestCase
       [11, 12].each do |day|
         create_guide_day(
           guide: peer, date: Date.new(2026, 9, day), status: :worked
+        )
+      end
+      (1..6).each do |day|
+        create_guide_day(
+          guide: other_level, date: Date.new(2026, 9, day), status: :worked
         )
       end
 
@@ -612,6 +622,36 @@ class RollFairnessPolicyTest < ActiveSupport::TestCase
         @guide_b, before_date: Date.new(2026, 10, 1)
       )
       assert_equal 0, october[:entry_roll_balance]
+    end
+  end
+
+  test "new active guide ignores inactive and other-priority guides in entry average" do
+    travel_to Date.new(2026, 9, 19) do
+      Guide.update_all(active: false)
+      same_level = Guide.create!(
+        name: "Same level", priority: 3, active: true,
+        fairness_started_on: Date.new(2026, 9, 1)
+      )
+      inactive_same_level = Guide.create!(name: "Inactive", priority: 3, active: true)
+      other_level = Guide.create!(name: "Other level", priority: 2, active: true)
+
+      [10, 11].each do |day|
+        create_guide_day(
+          guide: same_level, date: Date.new(2026, 9, day), status: :worked
+        )
+        create_guide_day(
+          guide: inactive_same_level, date: Date.new(2026, 9, day), status: :worked
+        )
+        create_guide_day(
+          guide: other_level, date: Date.new(2026, 9, day), status: :worked
+        )
+      end
+      inactive_same_level.update!(active: false)
+
+      entrant = Guide.create!(name: "Entrant", priority: 3, active: true)
+
+      assert_equal Date.new(2026, 9, 19), entrant.fairness_started_on
+      assert_equal 2, entrant.fairness_entry_roll_days
     end
   end
 
