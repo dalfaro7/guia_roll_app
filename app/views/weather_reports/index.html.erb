@@ -19,12 +19,29 @@
         </div>
     </div>
 
+    <% if current_user.admin? %>
+      <details class="card shadow-sm border-0 p-3 mb-4">
+        <summary class="fw-semibold">Publicar informe de hoy (administración)</summary>
+        <p class="text-muted small mt-3">Use únicamente el informe validado, máximo 170 palabras. Un reintento actualiza el registro del día, no crea duplicados. No publique mediciones no verificadas.</p>
+        <%= form_with scope: :weather_report, url: weather_reports_path, method: :post, local: true do |form| %>
+          <%= form.label :body, "Informe meteorológico de hoy", class: "form-label" %>
+          <%= form.text_area :body, rows: 10, maxlength: 10000, required: true, class: "form-control mb-3" %>
+          <%= form.submit "Publicar informe", class: "btn btn-primary" %>
+        <% end %>
+      </details>
+    <% end %>
+
     <% report = @weather_reports.first %>
     <% if report.nil? %>
     <div class="alert alert-info shadow-sm" role="status">
         Aún no se ha recibido ningún reporte.
     </div>
     <% else %>
+    <% unless report.reported_at.in_time_zone("Central America").to_date == Time.current.in_time_zone("Central America").to_date %>
+    <div class="alert alert-warning" role="alert">
+      No hay un informe actualizado de hoy. No use este informe anterior como autorización para operar.
+    </div>
+    <% end %>
     <article class="card shadow-sm border-0 weather-report-card" data-weather-report-id="<%= report.id %>">
         <div class="card-header bg-white border-bottom p-3 p-md-4">
             <div class="d-flex flex-column flex-md-row justify-content-between gap-2">
